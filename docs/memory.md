@@ -91,13 +91,13 @@ npm run dev          # watch mode (script names per package.json Phase 1 setup)
 | Docs (PRD, architecture, rules, design, task, memory) | ✅ Complete (in `docs/`) |
 | P1 Scaffold & Tailwind | ✅ Complete — scripts, input.css, index.html shell, vercel.json, .gitignore, 8 module stubs; `npm run build` clean (output.css ~22KB) |
 | P2 storage.js | ✅ Complete — seed/load/save, corrupt-JSON recovery, app boot + minimal dashboard KPIs; 17/17 logic tests passed (AC-001/002, FR-003/004, DR-02) |
-| P3 products.js | ⬜ Not started |
+| P3 products.js | ✅ Complete — CRUD + validation, search/filter/sort on copies, Products UI (toolbar/table/modal/empty), confirm delete, activity C/U/D, XSS escape; 33/33 tests passed (AC-003…007, AC-022) |
 | P4 inventory.js | ⬜ Not started |
 | P5 orders.js | ⬜ Not started |
 | P6 activity + dashboard | ⬜ Not started |
 | P7 polish, AI_USAGE, README, screenshots, deploy | ⬜ Not started |
 
-**Next action:** Start `task.md` Phase 3 (T3.1–T3.10) — `products.js` CRUD + Product UI.
+**Next action:** Start `task.md` Phase 4 (T4.1–T4.7) — `inventory.js` stock adjustments, status, history.
 
 ---
 
