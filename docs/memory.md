@@ -80,7 +80,7 @@ npm run dev          # watch mode (script names per package.json Phase 1 setup)
 - `package.json` must keep `"type": "module"`.
 - Entry: `<script type="module" src="./js/app.js">`.
 - `css/output.css` is **gitignored** (built on Vercel).
-- Current scaffold status: `package.json` has deps but **scripts still need Phase 1 setup** (`dev`/`build`); `index.html` is an empty shell.
+- Current scaffold status: Phase 1 complete — scripts, input.css, index.html shell, vercel.json, .gitignore all in place; `npm run build` clean.
 
 ---
 
@@ -92,12 +92,12 @@ npm run dev          # watch mode (script names per package.json Phase 1 setup)
 | P1 Scaffold & Tailwind | ✅ Complete — scripts, input.css, index.html shell, vercel.json, .gitignore, 8 module stubs; `npm run build` clean (output.css ~22KB) |
 | P2 storage.js | ✅ Complete — seed/load/save, corrupt-JSON recovery, app boot + minimal dashboard KPIs; 17/17 logic tests passed (AC-001/002, FR-003/004, DR-02) |
 | P3 products.js | ✅ Complete — CRUD + validation, search/filter/sort on copies, Products UI (toolbar/table/modal/empty), confirm delete, activity C/U/D, XSS escape; 33/33 tests passed (AC-003…007, AC-022) |
-| P4 inventory.js | ⬜ Not started |
+| P4 inventory.js | ✅ Complete — adjustStock (IR-01/04/06), updateThreshold (IR-05), status matrix, movement helper (shared w/ orders + product-edit stock changes), Inventory UI (table, adjust/threshold/history modals, status chips, movements panel); 54/54 tests passed (AC-008…010, IR-01…06, FR-024) |
 | P5 orders.js | ⬜ Not started |
 | P6 activity + dashboard | ⬜ Not started |
 | P7 polish, AI_USAGE, README, screenshots, deploy | ⬜ Not started |
 
-**Next action:** Start `task.md` Phase 4 (T4.1–T4.7) — `inventory.js` stock adjustments, status, history.
+**Next action:** Start `task.md` Phase 5 (T5.1–T5.9) — `orders.js` atomic creation, status transitions, idempotent cancel.
 
 ---
 

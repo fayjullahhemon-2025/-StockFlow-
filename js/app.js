@@ -1,5 +1,5 @@
 // app.js — Entry point: load state, bind DOM events, commit state, trigger render
-// Phase 3: Product view wiring (T3.6–T3.9). Phases 2+ keep state/commit/boot.
+// Phase 4: Inventory view wiring (T4.4–T4.6). Phases 2–3 keep state/commit/boot + Products.
 
 import { loadState, saveState, STORAGE_KEY } from './storage.js';
 import { computeMetrics } from './dashboard.js';
@@ -13,10 +13,22 @@ import {
   getProductCategories,
 } from './products.js';
 import {
+  adjustStock,
+  updateThreshold,
+  getStockStatus,
+  getStockMovements,
+} from './inventory.js';
+import {
   renderDashboard,
   renderProducts,
   renderProductsTable,
+  renderInventory,
+  renderInventoryTable,
+  renderMovementsHtml,
   openProductForm,
+  openAdjustStockModal,
+  openThresholdModal,
+  openStockHistoryModal,
   confirmAction,
   showToast,
 } from './ui.js';
@@ -28,6 +40,12 @@ const productUI = {
   query: '',
   category: 'All',
   sort: 'name:asc',
+};
+
+/** Inventory UI-only filter state (Phase 4). */
+const inventoryUI = {
+  query: '',
+  status: 'All',
 };
 
 const navLinks = document.querySelectorAll('.nav-link');
@@ -51,6 +69,7 @@ function showView(viewName) {
 
   if (viewName === 'dashboard') renderActiveDashboard();
   if (viewName === 'products') renderProductsView({ rebuildToolbar: true });
+  if (viewName === 'inventory') renderInventoryView({ rebuildToolbar: true });
 }
 
 function renderActiveDashboard() {
@@ -194,6 +213,158 @@ async function handleDeleteProduct(id) {
 }
 
 // ---------------------------------------------------------------------------
+// Inventory view (Phase 4)
+// ---------------------------------------------------------------------------
+
+const MOVEMENTS_PANEL_LIMIT = 10;
+
+function getFilteredInventory() {
+  let list = searchProducts(state.products, inventoryUI.query);
+  if (inventoryUI.status !== 'All') {
+    list = list.filter((p) => getStockStatus(p) === inventoryUI.status);
+  }
+  return list;
+}
+
+function renderInventoryView({ rebuildToolbar = false } = {}) {
+  const container = document.getElementById('inventory-content');
+  if (!container) return;
+
+  const data = {
+    products: getFilteredInventory(),
+    movements: getStockMovements(state).slice(0, MOVEMENTS_PANEL_LIMIT),
+    filters: inventoryUI,
+    totalCount: state.products.length,
+    filteredCount: getFilteredInventory().length,
+  };
+
+  const hasToolbar = Boolean(document.getElementById('inventory-toolbar'));
+
+  if (rebuildToolbar || !hasToolbar) {
+    renderInventory(container, data);
+    bindInventoryToolbar();
+  } else {
+    refreshInventoryParts();
+  }
+}
+
+function refreshInventoryParts() {
+  const filtered = getFilteredInventory();
+
+  const table = document.getElementById('inventory-table');
+  if (table) table.innerHTML = renderInventoryTable(filtered);
+
+  const movements = document.getElementById('inventory-movements');
+  if (movements) {
+    movements.innerHTML = renderMovementsHtml(getStockMovements(state).slice(0, MOVEMENTS_PANEL_LIMIT));
+  }
+
+  const count = document.getElementById('inventory-count');
+  if (count) {
+    const label =
+      filtered.length === state.products.length
+        ? `${state.products.length} product${state.products.length === 1 ? '' : 's'}`
+        : `${filtered.length} of ${state.products.length} products`;
+    count.textContent = label;
+  }
+}
+
+function syncStatusChips() {
+  document.querySelectorAll('[data-status-filter]').forEach((chip) => {
+    const active = chip.getAttribute('data-status-filter') === inventoryUI.status;
+    chip.setAttribute('aria-pressed', String(active));
+    chip.classList.toggle('bg-indigo-600', active);
+    chip.classList.toggle('text-white', active);
+    chip.classList.toggle('border-transparent', active);
+    chip.classList.toggle('bg-white', !active);
+    chip.classList.toggle('text-gray-700', !active);
+    chip.classList.toggle('border-gray-300', !active);
+    chip.classList.toggle('hover:bg-gray-50', !active);
+  });
+}
+
+function bindInventoryToolbar() {
+  const search = document.getElementById('inventory-search');
+
+  search?.addEventListener('input', (e) => {
+    inventoryUI.query = e.target.value;
+    refreshInventoryParts();
+  });
+
+  document.querySelectorAll('[data-status-filter]').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      inventoryUI.status = chip.getAttribute('data-status-filter') || 'All';
+      syncStatusChips();
+      refreshInventoryParts();
+    });
+  });
+}
+
+function clearInventoryFilters() {
+  inventoryUI.query = '';
+  inventoryUI.status = 'All';
+  renderInventoryView({ rebuildToolbar: true });
+}
+
+function findProduct(id) {
+  return state.products.find((p) => p.id === id);
+}
+
+async function handleAdjustStock(id) {
+  const product = findProduct(id);
+  if (!product) {
+    showToast('Product not found.', 'error');
+    return;
+  }
+
+  const saved = await openAdjustStockModal({
+    product,
+    onSubmit: ({ delta, reason }) => {
+      const result = adjustStock(state, id, delta, reason);
+      if (result.ok) {
+        commit();
+        showToast(`Stock for "${product.name}" is now ${result.data.newStock}.`);
+      }
+      return result;
+    },
+  });
+  if (saved) renderInventoryView();
+}
+
+async function handleEditThreshold(id) {
+  const product = findProduct(id);
+  if (!product) {
+    showToast('Product not found.', 'error');
+    return;
+  }
+
+  const saved = await openThresholdModal({
+    product,
+    onSubmit: (threshold) => {
+      const result = updateThreshold(state, id, threshold);
+      if (result.ok) {
+        commit();
+        showToast(`Threshold for "${product.name}" set to ${result.data.lowStockThreshold}.`);
+      }
+      return result;
+    },
+  });
+  if (saved) renderInventoryView();
+}
+
+function handleStockHistory(id) {
+  const product = findProduct(id);
+  if (!product) {
+    showToast('Product not found.', 'error');
+    return;
+  }
+  openStockHistoryModal({
+    product,
+    movements: getStockMovements(state, id),
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Global bindings
 // ---------------------------------------------------------------------------
 
@@ -221,6 +392,14 @@ document.addEventListener('click', (e) => {
     handleDeleteProduct(id);
   } else if (action === 'clear-product-filters') {
     clearProductFilters();
+  } else if (action === 'adjust-stock' && id) {
+    handleAdjustStock(id);
+  } else if (action === 'edit-threshold' && id) {
+    handleEditThreshold(id);
+  } else if (action === 'stock-history' && id) {
+    handleStockHistory(id);
+  } else if (action === 'clear-inventory-filters') {
+    clearInventoryFilters();
   }
 });
 
@@ -243,6 +422,8 @@ if (typeof window !== 'undefined') {
     loadState,
     productUI,
     getFilteredProducts,
+    inventoryUI,
+    getFilteredInventory,
   };
 }
 

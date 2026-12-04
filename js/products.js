@@ -5,6 +5,7 @@
 // PR-03…05 non-negative numbers · PR-06 queries on copies.
 
 import { logActivity } from './activity.js';
+import { recordStockMovement } from './inventory.js';
 
 function generateId(state) {
   let id;
@@ -106,12 +107,27 @@ export function updateProduct(state, id, patch) {
   const validation = validateProductInput({ ...product, ...patch }, state, id);
   if (!validation.ok) return validation;
 
+  const previousStock = product.stock;
+
   product.name = validation.data.name;
   product.sku = validation.data.sku;
   product.category = validation.data.category;
   product.price = validation.data.price;
   product.stock = validation.data.stock;
   product.lowStockThreshold = validation.data.lowStockThreshold;
+
+  // FR-024: a stock change via product edit must also append a movement (IR-03, IR-06).
+  if (product.stock !== previousStock) {
+    recordStockMovement(state, {
+      productId: product.id,
+      productName: product.name,
+      sku: product.sku,
+      delta: product.stock - previousStock,
+      previousStock,
+      newStock: product.stock,
+      reason: 'Product edit',
+    });
+  }
 
   logActivity(state, `Product updated: ${product.name} (SKU: ${product.sku})`);
   return { ok: true, data: product };
