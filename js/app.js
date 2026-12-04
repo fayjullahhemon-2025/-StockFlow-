@@ -1,8 +1,9 @@
 // app.js — Entry point: load state, bind DOM events, commit state, trigger render
-// Phase 5: Orders view wiring (T5.6–T5.8). Phases 2–4 keep state/commit/boot + Products/Inventory.
+// Phase 6: Activity Log view + dashboard finalization (T6.3–T6.5). Phases 2–5 keep state/commit/boot + views.
 
 import { loadState, saveState, STORAGE_KEY } from './storage.js';
 import { computeMetrics } from './dashboard.js';
+import { getRecentActivities } from './activity.js';
 import {
   createProduct,
   updateProduct,
@@ -34,6 +35,8 @@ import {
   renderMovementsHtml,
   renderOrders,
   renderOrdersTable,
+  renderActivity,
+  renderActivityList,
   openProductForm,
   openAdjustStockModal,
   openThresholdModal,
@@ -65,6 +68,11 @@ const orderUI = {
   status: 'All',
 };
 
+/** Activity Log UI-only filter state (Phase 6). */
+const activityUI = {
+  query: '',
+};
+
 const navLinks = document.querySelectorAll('.nav-link');
 const panels = document.querySelectorAll('[data-view-panel]');
 
@@ -88,6 +96,7 @@ function showView(viewName) {
   if (viewName === 'products') renderProductsView({ rebuildToolbar: true });
   if (viewName === 'inventory') renderInventoryView({ rebuildToolbar: true });
   if (viewName === 'orders') renderOrdersView({ rebuildToolbar: true });
+  if (viewName === 'activity') renderActivityView({ rebuildToolbar: true });
 }
 
 function renderActiveDashboard() {
@@ -520,6 +529,67 @@ async function handleCancelOrder(id) {
 }
 
 // ---------------------------------------------------------------------------
+// Activity Log view (Phase 6)
+// ---------------------------------------------------------------------------
+
+function getFilteredActivities() {
+  const all = getRecentActivities(state, Number.MAX_SAFE_INTEGER); // newest first (AR-03)
+  const q = activityUI.query.trim().toLowerCase();
+  if (!q) return all;
+  return all.filter((a) => String(a.description ?? '').toLowerCase().includes(q));
+}
+
+function renderActivityView({ rebuildToolbar = false } = {}) {
+  const container = document.getElementById('activity-content');
+  if (!container) return;
+
+  const data = {
+    activities: getFilteredActivities(),
+    filters: activityUI,
+    totalCount: state.activities.length,
+    filteredCount: getFilteredActivities().length,
+  };
+
+  const hasToolbar = Boolean(document.getElementById('activity-toolbar'));
+
+  if (rebuildToolbar || !hasToolbar) {
+    renderActivity(container, data);
+    bindActivityToolbar();
+  } else {
+    refreshActivityParts();
+  }
+}
+
+function refreshActivityParts() {
+  const filtered = getFilteredActivities();
+  const isFiltered = activityUI.query.trim().length > 0;
+
+  const list = document.getElementById('activity-list');
+  if (list) list.innerHTML = renderActivityList(filtered, { filtered: isFiltered });
+
+  const count = document.getElementById('activity-count');
+  if (count) {
+    count.textContent =
+      filtered.length === state.activities.length
+        ? `${state.activities.length} activit${state.activities.length === 1 ? 'y' : 'ies'}`
+        : `${filtered.length} of ${state.activities.length} activities`;
+  }
+}
+
+function bindActivityToolbar() {
+  const search = document.getElementById('activity-search');
+  search?.addEventListener('input', (e) => {
+    activityUI.query = e.target.value;
+    refreshActivityParts();
+  });
+}
+
+function clearActivityFilter() {
+  activityUI.query = '';
+  renderActivityView({ rebuildToolbar: true });
+}
+
+// ---------------------------------------------------------------------------
 // Global bindings
 // ---------------------------------------------------------------------------
 
@@ -565,6 +635,8 @@ document.addEventListener('click', (e) => {
     handleCancelOrder(id);
   } else if (action === 'clear-order-filters') {
     clearOrderFilters();
+  } else if (action === 'clear-activity-filter') {
+    clearActivityFilter();
   }
 });
 
@@ -591,6 +663,8 @@ if (typeof window !== 'undefined') {
     getFilteredInventory,
     orderUI,
     getFilteredOrders,
+    activityUI,
+    getFilteredActivities,
   };
 }
 

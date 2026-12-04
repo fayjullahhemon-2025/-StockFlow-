@@ -110,8 +110,9 @@ export function confirmAction({ title, message, confirmLabel = 'Confirm' } = {})
 // ---------------------------------------------------------------------------
 
 /**
- * Minimal Dashboard KPI cards + lists (Phase 2 / T2.5).
- * Expanded in Phase 6 (T6.5) â€” metrics must always come from computeMetrics(state).
+ * Dashboard: KPI cards + lists (T6.5 / FR-060â€¦064).
+ * Metrics must always come from computeMetrics(state) â€” never cached (DR-01).
+ * Low-Stock = 0 < stock â‰¤ threshold; Out of Stock counted separately (DR-04 / OQ-9).
  */
 export function renderDashboard(container, metrics) {
   if (!container) return;
@@ -121,6 +122,7 @@ export function renderDashboard(container, metrics) {
     { label: 'Total Orders', value: String(metrics.totalOrders ?? 0) },
     { label: 'Total Revenue', value: `$${formatMoney(metrics.totalRevenue)}` },
     { label: 'Low-Stock Products', value: String(metrics.lowStockCount ?? 0) },
+    { label: 'Out of Stock', value: String(metrics.outOfStockCount ?? 0) },
   ];
 
   const kpiHtml = kpis
@@ -136,18 +138,23 @@ export function renderDashboard(container, metrics) {
   const recentOrders = metrics.recentOrders || [];
   const recentHtml =
     recentOrders.length === 0
-      ? `<p class="text-sm text-gray-500">No orders yet.</p>`
+      ? `<p class="text-sm text-gray-500">No orders yet â€” create your first order.</p>`
       : `<ul class="divide-y divide-gray-100">
           ${recentOrders
-            .map(
-              (order) => `
+            .map((order) => {
+              const created = new Date(order.createdAt);
+              const dateLabel = Number.isNaN(created.getTime())
+                ? ''
+                : created.toLocaleDateString();
+              return `
             <li class="flex items-center justify-between gap-3 py-2 text-sm">
-              <span class="font-medium text-gray-900">${escapeHtml(order.id)}</span>
-              <span class="truncate text-gray-600">${escapeHtml(order.customerName)}</span>
+              <span class="whitespace-nowrap font-medium text-gray-900">${escapeHtml(order.id)}</span>
+              <span class="min-w-0 flex-1 truncate text-gray-600">${escapeHtml(order.customerName)}</span>
+              <span class="hidden whitespace-nowrap text-xs text-gray-500 sm:inline">${escapeHtml(dateLabel)}</span>
               <span class="whitespace-nowrap text-gray-900">$${formatMoney(order.totalAmount)}</span>
               ${statusBadge(order.status)}
-            </li>`
-            )
+            </li>`;
+            })
             .join('')}
         </ul>`;
 
@@ -176,15 +183,16 @@ export function renderDashboard(container, metrics) {
             .map(
               (p) => `
             <li class="flex items-center justify-between gap-3">
-              <span class="text-gray-700">${escapeHtml(p.name)}</span>
-              <span class="whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">${escapeHtml(String(p.stock))} / ${escapeHtml(String(p.lowStockThreshold))}</span>
+              <span class="min-w-0 flex-1 truncate text-gray-700">${escapeHtml(p.name)}</span>
+              ${statusBadge(getStockStatus(p))}
+              <span class="whitespace-nowrap text-xs text-gray-500">${escapeHtml(String(p.stock))} / ${escapeHtml(String(p.lowStockThreshold))}</span>
             </li>`
             )
             .join('')}
         </ul>`;
 
   container.innerHTML = `
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
       ${kpiHtml}
     </div>
     <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -1453,4 +1461,100 @@ export function openOrderDetail({ order, onStatusChange, onCancel } = {}) {
     close();
     if (typeof onCancel === 'function') onCancel();
   });
+}
+
+// ---------------------------------------------------------------------------
+// Activity Log (Phase 6 / T6.3)
+// ---------------------------------------------------------------------------
+
+/** Dot color by description prefix — explicit map, never interpolated (FR-077). */
+const ACTIVITY_DOT = {
+  Product: 'bg-indigo-400',
+  Stock: 'bg-amber-400',
+  Order: 'bg-green-400',
+};
+
+/**
+ * Activity list rows, newest first (FR-051 / AR-03).
+ * @param {object[]} activities already sorted newest-first
+ * @param {{filtered?: boolean}} opts — distinguishes "no data" from "no matches"
+ */
+export function activityListHtml(activities, { filtered = false } = {}) {
+  if (activities.length === 0) {
+    if (filtered) {
+      return `
+        <div class="rounded-lg border border-dashed border-gray-300 bg-white p-10 text-center">
+          <p class="text-sm font-medium text-gray-900">No activities match your filter</p>
+          <p class="mt-1 text-sm text-gray-500">Try a different search term.</p>
+          <button type="button" data-action="clear-activity-filter" class="mt-4 rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            Clear filter
+          </button>
+        </div>
+      `;
+    }
+    return `
+      <div class="rounded-lg border border-dashed border-gray-300 bg-white p-10 text-center">
+        <p class="text-sm font-medium text-gray-900">No activity yet</p>
+        <p class="mt-1 text-sm text-gray-500">Actions you take across the app will appear here.</p>
+      </div>
+    `;
+  }
+
+  const rows = activities
+    .map((a) => {
+      const prefix = String(a.description ?? '').split(' ')[0];
+      const dot = ACTIVITY_DOT[prefix] || 'bg-gray-400';
+      const created = new Date(a.timestamp);
+      const label = Number.isNaN(created.getTime())
+        ? String(a.timestamp ?? '')
+        : created.toLocaleString();
+      return `
+        <li class="flex items-start justify-between gap-4 px-4 py-3">
+          <div class="flex min-w-0 items-start gap-3">
+            <span class="mt-1.5 h-2 w-2 flex-shrink-0 rounded-full ${dot}" aria-hidden="true"></span>
+            <p class="text-sm text-gray-700">${escapeHtml(a.description ?? '')}</p>
+          </div>
+          <time class="flex-shrink-0 whitespace-nowrap text-xs text-gray-500" datetime="${escapeHtml(a.timestamp ?? '')}">${escapeHtml(label)}</time>
+        </li>
+      `;
+    })
+    .join('');
+
+  return `
+    <ul class="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white shadow-sm">
+      ${rows}
+    </ul>
+  `;
+}
+
+/** Full Activity view: search toolbar + list (T6.3 / FR-051). */
+export function renderActivity(container, data) {
+  if (!container) return;
+  container.innerHTML = `
+    <div id="activity-toolbar" class="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:flex-row sm:items-end sm:justify-between">
+      <div class="flex-1 sm:max-w-xs">
+        <label for="activity-search" class="block text-sm font-medium text-gray-700">Search</label>
+        <input
+          id="activity-search"
+          type="search"
+          placeholder="Filter by description…"
+          value="${escapeHtml(data.filters?.query ?? '')}"
+          class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+        >
+      </div>
+      <p class="text-sm text-gray-500" id="activity-count">${escapeHtml(activityCountLabel(data.filteredCount ?? 0, data.totalCount ?? 0))}</p>
+    </div>
+    <div id="activity-list" class="mt-4">${activityListHtml(data.activities, { filtered: (data.filteredCount ?? 0) !== (data.totalCount ?? 0) })}</div>
+  `;
+}
+
+function activityCountLabel(filteredCount, totalCount) {
+  return filteredCount === totalCount
+    ? `${totalCount} activit${totalCount === 1 ? 'y' : 'ies'}`
+    : `${filteredCount} of ${totalCount} activities`;
+}
+
+/** List-only refresh (keeps search focus). */
+export function renderActivityList(activities, { filtered = false } = {}) {
+  return activityListHtml(activities, { filtered });
 }
