@@ -146,6 +146,18 @@ export function deleteProduct(state, id) {
   const index = state.products.findIndex((p) => p.id === id);
   if (index === -1) return { ok: false, error: 'Product not found.' };
 
+  // OQ-1 default: block deletion when a non-cancelled order references the product,
+  // so cancellation can always restore stock (OR-04) and history stays consistent.
+  const referencingOrder = (state.orders ?? []).find(
+    (o) => o.status !== 'Cancelled' && (o.items ?? []).some((item) => item.productId === id)
+  );
+  if (referencingOrder) {
+    return {
+      ok: false,
+      error: `Cannot delete "${state.products[index].name}" — referenced by order ${referencingOrder.id}.`,
+    };
+  }
+
   const [removed] = state.products.splice(index, 1);
   logActivity(state, `Product deleted: ${removed.name} (SKU: ${removed.sku})`);
   return { ok: true, data: removed };

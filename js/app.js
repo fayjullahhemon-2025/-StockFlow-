@@ -1,5 +1,5 @@
 // app.js — Entry point: load state, bind DOM events, commit state, trigger render
-// Phase 4: Inventory view wiring (T4.4–T4.6). Phases 2–3 keep state/commit/boot + Products.
+// Phase 5: Orders view wiring (T5.6–T5.8). Phases 2–4 keep state/commit/boot + Products/Inventory.
 
 import { loadState, saveState, STORAGE_KEY } from './storage.js';
 import { computeMetrics } from './dashboard.js';
@@ -19,16 +19,27 @@ import {
   getStockMovements,
 } from './inventory.js';
 import {
+  createOrder,
+  updateOrderStatus,
+  cancelOrder,
+  searchOrders,
+  filterOrdersByStatus,
+} from './orders.js';
+import {
   renderDashboard,
   renderProducts,
   renderProductsTable,
   renderInventory,
   renderInventoryTable,
   renderMovementsHtml,
+  renderOrders,
+  renderOrdersTable,
   openProductForm,
   openAdjustStockModal,
   openThresholdModal,
   openStockHistoryModal,
+  openOrderForm,
+  openOrderDetail,
   confirmAction,
   showToast,
 } from './ui.js';
@@ -44,6 +55,12 @@ const productUI = {
 
 /** Inventory UI-only filter state (Phase 4). */
 const inventoryUI = {
+  query: '',
+  status: 'All',
+};
+
+/** Orders UI-only filter state (Phase 5). */
+const orderUI = {
   query: '',
   status: 'All',
 };
@@ -70,6 +87,7 @@ function showView(viewName) {
   if (viewName === 'dashboard') renderActiveDashboard();
   if (viewName === 'products') renderProductsView({ rebuildToolbar: true });
   if (viewName === 'inventory') renderInventoryView({ rebuildToolbar: true });
+  if (viewName === 'orders') renderOrdersView({ rebuildToolbar: true });
 }
 
 function renderActiveDashboard() {
@@ -365,6 +383,143 @@ function handleStockHistory(id) {
 }
 
 // ---------------------------------------------------------------------------
+// Orders view (Phase 5)
+// ---------------------------------------------------------------------------
+
+function getFilteredOrders() {
+  let list = searchOrders(state.orders, orderUI.query);
+  list = filterOrdersByStatus(list, orderUI.status);
+  // Newest first for display (copy — stored order untouched).
+  return [...list].sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
+}
+
+function renderOrdersView({ rebuildToolbar = false } = {}) {
+  const container = document.getElementById('orders-content');
+  if (!container) return;
+
+  const data = {
+    orders: getFilteredOrders(),
+    filters: orderUI,
+    totalCount: state.orders.length,
+    filteredCount: getFilteredOrders().length,
+  };
+
+  const hasToolbar = Boolean(document.getElementById('orders-toolbar'));
+
+  if (rebuildToolbar || !hasToolbar) {
+    renderOrders(container, data);
+    bindOrdersToolbar();
+  } else {
+    refreshOrdersParts();
+  }
+}
+
+function refreshOrdersParts() {
+  const filtered = getFilteredOrders();
+
+  const table = document.getElementById('orders-table');
+  if (table) table.innerHTML = renderOrdersTable(filtered, state.orders.length);
+
+  const count = document.getElementById('order-count');
+  if (count) {
+    count.textContent =
+      filtered.length === state.orders.length
+        ? `${state.orders.length} order${state.orders.length === 1 ? '' : 's'}`
+        : `${filtered.length} of ${state.orders.length} orders`;
+  }
+}
+
+function bindOrdersToolbar() {
+  const search = document.getElementById('order-search');
+  const status = document.getElementById('order-status');
+
+  search?.addEventListener('input', (e) => {
+    orderUI.query = e.target.value;
+    refreshOrdersParts();
+  });
+
+  status?.addEventListener('change', (e) => {
+    orderUI.status = e.target.value;
+    refreshOrdersParts();
+  });
+}
+
+function clearOrderFilters() {
+  orderUI.query = '';
+  orderUI.status = 'All';
+  renderOrdersView({ rebuildToolbar: true });
+}
+
+function findOrder(id) {
+  return state.orders.find((o) => o.id === id);
+}
+
+async function handleCreateOrder() {
+  const saved = await openOrderForm({
+    products: state.products,
+    onSubmit: (values) => {
+      const result = createOrder(state, values);
+      if (result.ok) {
+        commit();
+        showToast(`Order ${result.data.id} created for ${result.data.customerName}.`);
+      }
+      return result;
+    },
+  });
+  if (saved) renderOrdersView({ rebuildToolbar: true });
+}
+
+function handleViewOrder(id) {
+  const order = findOrder(id);
+  if (!order) {
+    showToast('Order not found.', 'error');
+    return;
+  }
+  openOrderDetail({
+    order,
+    onStatusChange: (nextStatus) => {
+      const result = updateOrderStatus(state, id, nextStatus);
+      if (result.ok) {
+        commit();
+        showToast(`Order ${id} status changed to ${nextStatus}.`);
+      }
+      return result;
+    },
+    onCancel: () => handleCancelOrder(id),
+  });
+}
+
+async function handleCancelOrder(id) {
+  const order = findOrder(id);
+  if (!order) {
+    showToast('Order not found.', 'error');
+    return;
+  }
+
+  const units = order.items.reduce((sum, item) => sum + item.quantity, 0);
+  const confirmed = await confirmAction({
+    title: 'Cancel order',
+    message: `Cancel order ${order.id} for ${order.customerName}? Stock will be restored for ${order.items.length} line item${order.items.length === 1 ? '' : 's'} (${units} unit${units === 1 ? '' : 's'}).`,
+    confirmLabel: 'Cancel Order',
+  });
+  if (!confirmed) return;
+
+  const result = cancelOrder(state, id);
+  if (!result.ok) {
+    showToast(result.error, 'error');
+    return;
+  }
+
+  commit();
+  if (result.alreadyCancelled) {
+    showToast(`Order ${id} is already cancelled — stock was not restored again.`, 'info');
+  } else {
+    showToast(`Order ${id} cancelled — stock restored.`);
+  }
+  renderOrdersView();
+}
+
+// ---------------------------------------------------------------------------
 // Global bindings
 // ---------------------------------------------------------------------------
 
@@ -376,6 +531,10 @@ navLinks.forEach((link) => {
 
 document.getElementById('btn-add-product')?.addEventListener('click', () => {
   handleAddProduct();
+});
+
+document.getElementById('btn-create-order')?.addEventListener('click', () => {
+  handleCreateOrder();
 });
 
 // Event delegation for product row actions + empty-state clear (survives re-renders).
@@ -400,6 +559,12 @@ document.addEventListener('click', (e) => {
     handleStockHistory(id);
   } else if (action === 'clear-inventory-filters') {
     clearInventoryFilters();
+  } else if (action === 'view-order' && id) {
+    handleViewOrder(id);
+  } else if (action === 'cancel-order' && id) {
+    handleCancelOrder(id);
+  } else if (action === 'clear-order-filters') {
+    clearOrderFilters();
   }
 });
 
@@ -424,6 +589,8 @@ if (typeof window !== 'undefined') {
     getFilteredProducts,
     inventoryUI,
     getFilteredInventory,
+    orderUI,
+    getFilteredOrders,
   };
 }
 

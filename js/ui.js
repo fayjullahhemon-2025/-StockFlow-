@@ -2,6 +2,7 @@
 // Phase 3: Products toolbar/table/form (T3.6, T3.9). All user strings via escapeHtml (XR-02).
 
 import { getStockStatus } from './inventory.js';
+import { ALLOWED_TRANSITIONS } from './orders.js';
 
 // Explicit lookup maps — never interpolate dynamic Tailwind class names (FR-077).
 export const STATUS_BADGE = {
@@ -40,13 +41,16 @@ export function showToast(message, type = 'success') {
   if (!root) return;
 
   const isSuccess = type === 'success';
+  const isInfo = type === 'info';
   const el = document.createElement('div');
   el.setAttribute('role', 'status');
   el.className = [
     'pointer-events-auto rounded-md border px-4 py-3 text-sm shadow-lg',
     isSuccess
       ? 'border-green-200 bg-green-50 text-green-800'
-      : 'border-red-200 bg-red-50 text-red-800',
+      : isInfo
+        ? 'border-blue-200 bg-blue-50 text-blue-800'
+        : 'border-red-200 bg-red-50 text-red-800',
   ].join(' ');
   el.textContent = String(message ?? '');
 
@@ -980,4 +984,473 @@ export function openStockHistoryModal({ product, movements = [] } = {}) {
   });
 
   root.querySelector('[data-form-cancel]')?.focus();
+}
+
+// ---------------------------------------------------------------------------
+// Orders (Phase 5 / T5.6–T5.8)
+// ---------------------------------------------------------------------------
+
+const ORDER_STATUS_FILTERS = ['All', 'Pending', 'Processing', 'Completed', 'Cancelled'];
+
+function orderCountLabel(filteredCount, totalCount) {
+  return filteredCount === totalCount
+    ? `${totalCount} order${totalCount === 1 ? '' : 's'}`
+    : `${filteredCount} of ${totalCount} orders`;
+}
+
+function ordersToolbarHtml({ filters, totalCount, filteredCount }) {
+  const statusOptions = ORDER_STATUS_FILTERS.map((status) => {
+    const selected = (filters.status || 'All') === status ? 'selected' : '';
+    return `<option value="${escapeHtml(status)}" ${selected}>${escapeHtml(status)}</option>`;
+  }).join('');
+
+  return `
+    <div id="orders-toolbar" class="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:flex-row sm:items-end sm:justify-between">
+      <div class="flex flex-1 flex-col gap-3 sm:flex-row sm:items-end">
+        <div class="flex-1 sm:max-w-xs">
+          <label for="order-search" class="block text-sm font-medium text-gray-700">Search</label>
+          <input
+            id="order-search"
+            type="search"
+            placeholder="Search by order ID or customer…"
+            value="${escapeHtml(filters.query ?? '')}"
+            class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+          >
+        </div>
+        <div class="sm:w-48">
+          <label for="order-status" class="block text-sm font-medium text-gray-700">Status</label>
+          <select id="order-status" class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+            ${statusOptions}
+          </select>
+        </div>
+      </div>
+      <p class="text-sm text-gray-500" id="order-count">${escapeHtml(orderCountLabel(filteredCount, totalCount))}</p>
+    </div>
+  `;
+}
+
+function orderTableHtml(orders, totalCount = orders.length) {
+  if (orders.length === 0) {
+    if (totalCount === 0) {
+      return `
+        <div class="mt-4 rounded-lg border border-dashed border-gray-300 bg-white p-10 text-center">
+          <p class="text-sm font-medium text-gray-900">No orders yet</p>
+          <p class="mt-1 text-sm text-gray-500">Create your first order to start tracking sales and stock deductions.</p>
+        </div>
+      `;
+    }
+    return `
+      <div class="mt-4 rounded-lg border border-dashed border-gray-300 bg-white p-10 text-center">
+        <p class="text-sm font-medium text-gray-900">No orders match your filters</p>
+        <p class="mt-1 text-sm text-gray-500">Try a different search or status.</p>
+        <button type="button" data-action="clear-order-filters" class="mt-4 rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+          Clear filters
+        </button>
+      </div>
+    `;
+  }
+
+  const rows = orders
+    .map((o) => {
+      const canCancel = o.status === 'Pending' || o.status === 'Processing';
+      const created = new Date(o.createdAt);
+      const createdLabel = Number.isNaN(created.getTime())
+        ? String(o.createdAt ?? '')
+        : created.toLocaleDateString();
+      return `
+        <tr class="hover:bg-gray-50">
+          <td class="whitespace-nowrap px-4 py-3 text-sm font-mono font-medium text-gray-900">${escapeHtml(o.id)}</td>
+          <td class="whitespace-nowrap px-4 py-3 text-sm text-gray-900">${escapeHtml(o.customerName)}</td>
+          <td class="whitespace-nowrap px-4 py-3 text-sm text-gray-600">${o.items.length} item${o.items.length === 1 ? '' : 's'}</td>
+          <td class="whitespace-nowrap px-4 py-3 text-sm font-medium text-gray-900">$${formatMoney(o.totalAmount)}</td>
+          <td class="whitespace-nowrap px-4 py-3 text-sm">${statusBadge(o.status)}</td>
+          <td class="whitespace-nowrap px-4 py-3 text-sm text-gray-600">${escapeHtml(createdLabel)}</td>
+          <td class="whitespace-nowrap px-4 py-3 text-right text-sm">
+            <button type="button" data-action="view-order" data-id="${escapeHtml(o.id)}" class="rounded-md px-2 py-1 font-medium text-indigo-600 hover:bg-indigo-50 hover:text-indigo-800">View</button>
+            ${canCancel ? `<button type="button" data-action="cancel-order" data-id="${escapeHtml(o.id)}" class="ml-1 rounded-md px-2 py-1 font-medium text-red-600 hover:bg-red-50 hover:text-red-800">Cancel</button>` : ''}
+          </td>
+        </tr>
+      `;
+    })
+    .join('');
+
+  return `
+    <div class="mt-4 overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
+      <table class="min-w-full divide-y divide-gray-200">
+        <thead class="bg-gray-50">
+          <tr>
+            <th scope="col" class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Order</th>
+            <th scope="col" class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Customer</th>
+            <th scope="col" class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Items</th>
+            <th scope="col" class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Total</th>
+            <th scope="col" class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Status</th>
+            <th scope="col" class="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Created</th>
+            <th scope="col" class="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+          ${rows}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+/** Full Orders view: toolbar + table. */
+export function renderOrders(container, data) {
+  if (!container) return;
+  container.innerHTML = `
+    ${ordersToolbarHtml(data)}
+    <div id="orders-table">${orderTableHtml(data.orders, data.totalCount)}</div>
+  `;
+}
+
+/** Table-only refresh (keeps search focus). */
+export function renderOrdersTable(orders, totalCount = orders.length) {
+  return orderTableHtml(orders, totalCount);
+}
+
+/**
+ * Create Order modal: customer name + dynamic line items (product select + qty),
+ * live total, duplicate/out-of-stock options disabled, submit gated until valid (FR-030…033).
+ * onSubmit(values) must return { ok, error? } — service errors keep the form open.
+ * @returns {Promise<boolean>}
+ */
+export function openOrderForm({ products = [], onSubmit } = {}) {
+  return new Promise((resolve) => {
+    const root = document.getElementById('modal-root');
+    if (!root) {
+      resolve(false);
+      return;
+    }
+
+    root.classList.remove('hidden');
+    root.innerHTML = `
+      <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" data-modal-backdrop>
+        <div class="w-full max-w-xl rounded-lg bg-white p-6 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="order-form-title">
+          <div class="flex items-center justify-between">
+            <h2 id="order-form-title" class="text-lg font-semibold">Create Order</h2>
+            <button type="button" data-form-cancel aria-label="Close" class="rounded-md p-1 text-gray-400 hover:text-gray-600">✕</button>
+          </div>
+          <form id="order-form" class="mt-4 space-y-4" novalidate>
+            <div>
+              <label for="of-customer" class="block text-sm font-medium text-gray-700">Customer name <span class="text-red-500">*</span></label>
+              <input id="of-customer" name="customerName" type="text" required autocomplete="off" placeholder="e.g. Jordan Lee"
+                class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="block text-sm font-medium text-gray-700">Line items <span class="text-red-500">*</span></span>
+                <button type="button" id="of-add-item" class="rounded-md px-2 py-1 text-sm font-medium text-indigo-600 hover:bg-indigo-50 hover:text-indigo-800">+ Add item</button>
+              </div>
+              <div id="of-items" class="mt-2 space-y-3"></div>
+            </div>
+
+            <div class="flex items-center justify-between rounded-md bg-gray-50 px-3 py-2 text-sm">
+              <span class="text-gray-600">Order total</span>
+              <span id="of-total" class="font-semibold text-gray-900">$0.00</span>
+            </div>
+
+            <p id="of-error" class="hidden rounded-md bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
+
+            <div class="flex justify-end gap-3 pt-2">
+              <button type="button" data-form-cancel class="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Cancel</button>
+              <button type="submit" id="of-submit" disabled class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
+                Create Order
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+
+    const form = root.querySelector('#order-form');
+    const customerInput = root.querySelector('#of-customer');
+    const itemsContainer = root.querySelector('#of-items');
+    const totalEl = root.querySelector('#of-total');
+    const submitBtn = root.querySelector('#of-submit');
+    const errorEl = root.querySelector('#of-error');
+
+    const close = (result) => {
+      root.classList.add('hidden');
+      root.innerHTML = '';
+      document.removeEventListener('keydown', onKey);
+      resolve(result);
+    };
+
+    const showError = (message) => {
+      if (!errorEl) return;
+      errorEl.textContent = String(message ?? '');
+      errorEl.classList.remove('hidden');
+    };
+
+    const onKey = (e) => {
+      if (e.key === 'Escape') close(false);
+    };
+    document.addEventListener('keydown', onKey);
+
+    root.querySelectorAll('[data-form-cancel]').forEach((btn) => {
+      btn.addEventListener('click', () => close(false));
+    });
+
+    root.querySelector('[data-modal-backdrop]')?.addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) close(false);
+    });
+
+    const getRows = () => [...itemsContainer.querySelectorAll('[data-item-row]')];
+
+    function productOptionsHtml(selectedId, selectedIds) {
+      const placeholder = `<option value="">Select a product…</option>`;
+      const options = products
+        .map((p) => {
+          const outOfStock = Number(p.stock) === 0;
+          const usedElsewhere = selectedIds.has(p.id) && p.id !== selectedId;
+          const disabled = outOfStock || usedElsewhere;
+          const suffix = outOfStock ? ' — out of stock' : ` — ${p.stock} in stock`;
+          const selected = p.id === selectedId ? 'selected' : '';
+          return `<option value="${escapeHtml(p.id)}" ${selected} ${disabled ? 'disabled' : ''}>${escapeHtml(`${p.name} (${p.sku})${suffix}`)}</option>`;
+        })
+        .join('');
+      return placeholder + options;
+    }
+
+    function refreshOptions() {
+      const selects = itemsContainer.querySelectorAll('[data-item-product]');
+      const selectedIds = new Set(
+        [...selects].map((s) => s.value).filter(Boolean)
+      );
+      selects.forEach((sel) => {
+        const current = sel.value;
+        sel.innerHTML = productOptionsHtml(current, selectedIds);
+      });
+    }
+
+    function updateAll() {
+      const rows = getRows();
+      let totalCents = 0;
+      let itemsValid = rows.length > 0;
+
+      for (const row of rows) {
+        const select = row.querySelector('[data-item-product]');
+        const qtyInput = row.querySelector('[data-item-qty]');
+        const productId = select?.value ?? '';
+        const quantity = Number(qtyInput?.value);
+        if (!productId || !Number.isInteger(quantity) || quantity < 1) {
+          itemsValid = false;
+          continue;
+        }
+        const product = products.find((p) => p.id === productId);
+        if (product) totalCents += quantity * Math.round(Number(product.price) * 100);
+      }
+
+      totalEl.textContent = `$${formatMoney(totalCents / 100)}`;
+
+      const customerOk = customerInput.value.trim().length > 0;
+      submitBtn.disabled = !(customerOk && itemsValid);
+
+      // Keep at least one row: hide remove buttons when a single item remains.
+      rows.forEach((row) => {
+        row.querySelector('[data-item-remove]')?.classList.toggle('hidden', rows.length === 1);
+      });
+    }
+
+    function addRow() {
+      const row = document.createElement('div');
+      row.setAttribute('data-item-row', '');
+      row.className = 'flex items-end gap-2';
+      row.innerHTML = `
+        <div class="min-w-0 flex-1">
+          <label class="block text-xs font-medium text-gray-700">Product</label>
+          <select data-item-product class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"></select>
+        </div>
+        <div class="w-24">
+          <label class="block text-xs font-medium text-gray-700">Qty</label>
+          <input data-item-qty type="number" min="1" step="1" value="1" inputmode="numeric"
+            class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+        </div>
+        <button type="button" data-item-remove aria-label="Remove line item" class="mb-1 rounded-md p-1.5 text-gray-400 hover:text-gray-600">✕</button>
+      `;
+
+      row.querySelector('[data-item-product]')?.addEventListener('change', () => {
+        refreshOptions();
+        updateAll();
+      });
+      row.querySelector('[data-item-qty]')?.addEventListener('input', updateAll);
+      row.querySelector('[data-item-remove]')?.addEventListener('click', () => {
+        if (getRows().length <= 1) return;
+        row.remove();
+        refreshOptions();
+        updateAll();
+      });
+
+      itemsContainer.appendChild(row);
+      refreshOptions();
+      updateAll();
+    }
+
+    root.querySelector('#of-add-item')?.addEventListener('click', () => {
+      addRow();
+      itemsContainer.lastElementChild?.querySelector('[data-item-product]')?.focus();
+    });
+
+    customerInput?.addEventListener('input', updateAll);
+
+    form?.addEventListener('submit', (e) => {
+      e.preventDefault();
+
+      const values = {
+        customerName: customerInput.value,
+        items: getRows().map((row) => ({
+          productId: row.querySelector('[data-item-product]')?.value ?? '',
+          quantity: Number(row.querySelector('[data-item-qty]')?.value),
+        })),
+      };
+
+      if (typeof onSubmit !== 'function') {
+        close(true);
+        return;
+      }
+
+      const result = onSubmit(values);
+      if (result && result.ok) {
+        close(true);
+        return;
+      }
+      showError(result?.error || 'Unable to create order.');
+    });
+
+    addRow();
+    customerInput?.focus();
+  });
+}
+
+/**
+ * Order detail modal: line items, totals, status controls (legal transitions only),
+ * cancel button for Pending/Processing (FR-034, OR-06, OR-10).
+ * - onStatusChange(status) → { ok, error? }; on ok the modal refreshes in place.
+ * - onCancel is invoked after the modal closes (confirm flow lives in app.js).
+ */
+export function openOrderDetail({ order, onStatusChange, onCancel } = {}) {
+  const root = document.getElementById('modal-root');
+  if (!root || !order) return;
+
+  const allowed = ALLOWED_TRANSITIONS[order.status] ?? [];
+  const canCancel = order.status === 'Pending' || order.status === 'Processing';
+
+  const itemRows = (order.items ?? [])
+    .map((item) => {
+      const lineTotal = item.quantity * item.unitPrice;
+      return `
+        <tr>
+          <td class="px-4 py-3 text-sm text-gray-900">${escapeHtml(item.productName)}</td>
+          <td class="px-4 py-3 text-sm text-gray-600">${escapeHtml(String(item.quantity))}</td>
+          <td class="px-4 py-3 text-sm text-gray-600">$${formatMoney(item.unitPrice)}</td>
+          <td class="px-4 py-3 text-sm font-medium text-gray-900">$${formatMoney(lineTotal)}</td>
+        </tr>`;
+    })
+    .join('');
+
+  const statusSection =
+    allowed.length > 0
+      ? `
+        <form id="od-status-form" class="mt-4 flex flex-wrap items-end gap-3 rounded-md bg-gray-50 p-3">
+          <div class="flex-1">
+            <label for="od-status" class="block text-xs font-medium text-gray-700">Update status</label>
+            <select id="od-status" class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+              ${allowed.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('')}
+            </select>
+          </div>
+          <button type="submit" class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">Apply</button>
+        </form>`
+      : order.status === 'Completed'
+        ? `<p class="mt-4 rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-600">Completed orders are final — status cannot be changed.</p>`
+        : `<p class="mt-4 rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-600">Cancelled orders cannot be reactivated.${order.stockRestored ? ' Stock has been restored for this order.' : ''}</p>`;
+
+  root.classList.remove('hidden');
+  root.innerHTML = `
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" data-modal-backdrop>
+      <div class="w-full max-w-lg rounded-lg bg-white p-6 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="order-detail-title">
+        <div class="flex items-center justify-between">
+          <h2 id="order-detail-title" class="text-lg font-semibold">Order <span class="font-mono">${escapeHtml(order.id)}</span></h2>
+          <button type="button" data-detail-close aria-label="Close" class="rounded-md p-1 text-gray-400 hover:text-gray-600">✕</button>
+        </div>
+        <p class="mt-1 text-sm text-gray-500">
+          <span class="font-medium text-gray-900">${escapeHtml(order.customerName)}</span>
+          · Created ${escapeHtml(formatTimestamp(order.createdAt))}
+        </p>
+        <div class="mt-3">${statusBadge(order.status)}</div>
+
+        <div class="mt-4 overflow-x-auto rounded-lg border border-gray-200">
+          <table class="min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-50">
+              <tr>
+                <th scope="col" class="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Product</th>
+                <th scope="col" class="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Qty</th>
+                <th scope="col" class="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Unit price</th>
+                <th scope="col" class="px-4 py-2 text-left text-xs font-medium uppercase tracking-wider text-gray-500">Line total</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">${itemRows}</tbody>
+          </table>
+        </div>
+
+        <div class="mt-3 flex items-center justify-between text-sm">
+          <span class="text-gray-600">${order.items.length} line item${order.items.length === 1 ? '' : 's'}</span>
+          <span class="font-semibold text-gray-900">Total: $${formatMoney(order.totalAmount)}</span>
+        </div>
+
+        <p id="od-error" class="mt-3 hidden rounded-md bg-red-50 px-3 py-2 text-sm text-red-700" role="alert"></p>
+
+        ${statusSection}
+
+        <div class="mt-6 flex justify-end gap-3">
+          ${canCancel ? `<button type="button" id="od-cancel-order" class="rounded-md border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50">Cancel Order</button>` : ''}
+          <button type="button" data-detail-close class="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Close</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const close = () => {
+    root.classList.add('hidden');
+    root.innerHTML = '';
+    document.removeEventListener('keydown', onKey);
+  };
+  const onKey = (e) => {
+    if (e.key === 'Escape') close();
+  };
+  document.addEventListener('keydown', onKey);
+
+  root.querySelectorAll('[data-detail-close]').forEach((btn) => {
+    btn.addEventListener('click', close);
+  });
+  root.querySelector('[data-modal-backdrop]')?.addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) close();
+  });
+
+  const errorEl = root.querySelector('#od-error');
+  const showError = (message) => {
+    if (!errorEl) return;
+    errorEl.textContent = String(message ?? '');
+    errorEl.classList.remove('hidden');
+  };
+
+  root.querySelector('#od-status-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const nextStatus = root.querySelector('#od-status')?.value;
+    const result = typeof onStatusChange === 'function' ? onStatusChange(nextStatus) : { ok: false };
+    if (result && result.ok) {
+      // Reopen with the mutated order so the badge/controls refresh in place.
+      close();
+      openOrderDetail({ order, onStatusChange, onCancel });
+      return;
+    }
+    showError(result?.error || 'Unable to update status.');
+  });
+
+  root.querySelector('#od-cancel-order')?.addEventListener('click', () => {
+    close();
+    if (typeof onCancel === 'function') onCancel();
+  });
 }

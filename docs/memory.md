@@ -93,11 +93,11 @@ npm run dev          # watch mode (script names per package.json Phase 1 setup)
 | P2 storage.js | ✅ Complete — seed/load/save, corrupt-JSON recovery, app boot + minimal dashboard KPIs; 17/17 logic tests passed (AC-001/002, FR-003/004, DR-02) |
 | P3 products.js | ✅ Complete — CRUD + validation, search/filter/sort on copies, Products UI (toolbar/table/modal/empty), confirm delete, activity C/U/D, XSS escape; 33/33 tests passed (AC-003…007, AC-022) |
 | P4 inventory.js | ✅ Complete — adjustStock (IR-01/04/06), updateThreshold (IR-05), status matrix, movement helper (shared w/ orders + product-edit stock changes), Inventory UI (table, adjust/threshold/history modals, status chips, movements panel); 54/54 tests passed (AC-008…010, IR-01…06, FR-024) |
-| P5 orders.js | ⬜ Not started |
+| P5 orders.js | ✅ Complete — atomic createOrder (validate-all → deduct-all, aggregate dup-rows), status transitions w/ Completed lock, idempotent cancelOrder (alreadyCancelled flag), search/filter, Orders UI (toolbar, table, create modal w/ dynamic items, detail w/ status controls, confirm cancel); 100/100 tests passed (AC-011…017, OR-01…10); OQ-1 implemented (delete blocked while referenced by non-cancelled order) |
 | P6 activity + dashboard | ⬜ Not started |
 | P7 polish, AI_USAGE, README, screenshots, deploy | ⬜ Not started |
 
-**Next action:** Start `task.md` Phase 5 (T5.1–T5.9) — `orders.js` atomic creation, status transitions, idempotent cancel.
+**Next action:** Start `task.md` Phase 6 (T6.1–T6.7) — activity log view + dynamic dashboard metrics (most logging already wired in P3–P5).
 
 ---
 
@@ -105,7 +105,7 @@ npm run dev          # watch mode (script names per package.json Phase 1 setup)
 
 | # | Topic | Default until changed |
 |---|---|---|
-| OQ-1 | Delete product referenced by active orders | Block delete if referenced |
+| OQ-1 | Delete product referenced by active orders | ✅ Implemented in P5 — `deleteProduct` blocked while any non-cancelled order references the product |
 | OQ-2 | Recent Orders N | 5 |
 | OQ-3 | Currency format | Consistent `$` with 2 decimals |
 | OQ-4 | Total Orders counts all statuses | Yes (all) |
