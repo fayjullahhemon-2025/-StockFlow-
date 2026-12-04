@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+/* Source path for Tailwind CLI content scanning (v4 auto-detects, explicit for clarity) */
+@source "../index.html";
+@source "../js/**/*.js";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+}
+
+@layer base {
+  html {
+    @apply antialiased;
+  }
+
+  body {
+    @apply bg-gray-50 text-gray-900;
+  }
+}

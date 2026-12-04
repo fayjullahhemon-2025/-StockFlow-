@@ -1,0 +1,31 @@
+{
+  "name": "stockflow",
+  "version": "1.0.0",
+  "description": "StockFlow — Smart Inventory & Order Management System",
+  "type": "module",
+  "scripts": {
+    "dev": "tailwindcss -i ./src/input.css -o ./css/output.css --watch",
+    "build": "tailwindcss -i ./src/input.css -o ./css/output.css"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fayjullahhemon-2025/-StockFlow-.git"
+  },
+  "keywords": [
+    "inventory",
+    "orders",
+    "stockflow",
+    "tailwindcss",
+    "vanilla-js"
+  ],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/fayjullahhemon-2025/-StockFlow-/issues"
+  },
+  "homepage": "https://github.com/fayjullahhemon-2025/-StockFlow-#readme",
+  "dependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  }
+}

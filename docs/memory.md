@@ -1,0 +1,162 @@
+# StockFlow — Project Memory
+
+**Purpose:** Persistent context for AI coding assistants and reviewers. Read this first in any new session before touching code. Update this file when decisions change.
+
+---
+
+## 1. What This Project Is
+
+| | |
+|---|---|
+| **Name** | StockFlow — Smart Inventory & Order Management System |
+| **Type** | Job assessment (Full-stack Developer Intern) — 48-hour deadline |
+| **What to build** | Functional internal platform: products, inventory, orders, stock movements, activity log, dynamic dashboard analytics |
+| **Not a UI mockup** | Business logic correctness is explicitly required and weighted heavily |
+| **Repo root** | `C:\Users\User\Desktop\StockFlow - Job assessment` |
+| **Primary inputs** | `description.pdf` (assignment brief), `AGENTS.md` (engineering rules) |
+| **This doc set** | `PRD.md`, `architecture.md`, `rules.md`, `design.md`, `task.md`, `memory.md` |
+
+**Evaluation rubric (100 marks):** Dashboard 15 · Products 15 · Inventory 20 · Orders 20 · Activity 10 · UI/UX 10 · Code quality/Git/AI usage 10.
+**Priority stated by brief:** functional correctness and code understanding > visual perfection.
+
+---
+
+## 2. Non-Negotiable Constraints (memory hooks)
+
+1. **Stack:** HTML5 + CSS3 via **Tailwind CSS CLI v4** (`src/input.css` → `css/output.css`) + **Vanilla JS ES6+ modules** only.
+2. **Persistence:** browser `localStorage` only, single key **`stockflow_v1`**. No backend, no DB.
+3. **Forbidden:** React, Next.js, Vue, Svelte, Angular, jQuery, any UI/state framework, **Tailwind Play CDN** (`cdn.tailwindcss.com`).
+4. **No real customer PII or credentials** anywhere (including seed data).
+5. **Deployment:** Vercel static — `buildCommand: "npm run build"`, `outputDirectory: "."`.
+6. **AI usage is mandatory** and must be documented in `AI_USAGE.md` (≥5 prompts, snippets, modifications, tests, one bad AI suggestion + fix).
+7. **Submission:** GitHub link + live link + README + AI_USAGE + screenshots.
+
+---
+
+## 3. Business Rules That Break the Build If Violated
+
+> Full detail in `rules.md`. These five are the highest-severity invariants:
+
+| # | Invariant | Trap to avoid |
+|---|---|---|
+| 1 | **`stock` never `< 0`** — reject any adjustment/order that would | Don't deduct first and check later |
+| 2 | **Atomic order creation** — validate ALL items, then deduct ALL; failure = zero mutations | Partial deduction when item #2 fails |
+| 3 | **Idempotent cancel** — guard `status !== 'Cancelled' && !stockRestored`, then latch `stockRestored = true` | Restoring stock on every cancel click |
+| 4 | **`Completed → Pending` forbidden** | Permissive status dropdown |
+| 5 | **Dashboard dynamic only** — compute from `state`; exclude Cancelled from revenue & top-selling | Cached KPI keys in localStorage |
+
+**Status matrix:** `stock === 0` → Out of Stock · `0 < stock ≤ threshold` → Low Stock · `stock > threshold` → In Stock.
+
+**Activity logging required for exactly:** product create/update/delete, stock adjustment, order create, order status change, order cancellation — each with `description` + ISO `timestamp`.
+
+---
+
+## 4. Architecture Decisions (locked)
+
+| Decision | Choice |
+|---|---|
+| Pattern | SPA, layered: `app.js` orchestrates; services pure; `ui.js` renders; `storage.js` sole localStorage owner |
+| Service return shape | `{ ok: true, data }` \| `{ ok: false, error: "user message" }` — **no `alert()` in logic** |
+| XSS | `escapeHtml()` on every user string before `innerHTML` |
+| Tailwind safety | Never interpolate dynamic class names; use lookup maps |
+| State flow | load once → mutate memory → `saveState()` after each success → re-render |
+| Order snapshots | `items[].productName` + `unitPrice` copied at creation |
+| Order ids | `ORD-1001` style |
+| Destructive UX | Confirm modals for product delete + order cancel |
+| Bonus (only after core green) | Low-stock banner, CSV export, CSV import, dark mode |
+
+Module contracts: see `architecture.md` §3. File tree: `architecture.md` §2.
+
+---
+
+## 5. Build & Commands
+
+```bash
+npm install          # installs tailwindcss + @tailwindcss/cli
+npm run build        # compiles src/input.css -> css/output.css (required before deploy)
+npm run dev          # watch mode (script names per package.json Phase 1 setup)
+```
+
+- `package.json` must keep `"type": "module"`.
+- Entry: `<script type="module" src="./js/app.js">`.
+- `css/output.css` is **gitignored** (built on Vercel).
+- Current scaffold status: `package.json` has deps but **scripts still need Phase 1 setup** (`dev`/`build`); `index.html` is an empty shell.
+
+---
+
+## 6. Current Progress Snapshot
+
+| Phase | Status |
+|---|---|
+| Docs (PRD, architecture, rules, design, task, memory) | ✅ Complete (in `docs/`) |
+| P1 Scaffold & Tailwind | ✅ Complete — scripts, input.css, index.html shell, vercel.json, .gitignore, 8 module stubs; `npm run build` clean (output.css ~22KB) |
+| P2 storage.js | ⬜ Not started |
+| P3 products.js | ⬜ Not started |
+| P4 inventory.js | ⬜ Not started |
+| P5 orders.js | ⬜ Not started |
+| P6 activity + dashboard | ⬜ Not started |
+| P7 polish, AI_USAGE, README, screenshots, deploy | ⬜ Not started |
+
+**Next action:** Start `task.md` Phase 2 (T2.1–T2.6) — `storage.js` seed/load/save.
+
+---
+
+## 7. Open Decisions (defaults in effect — see PRD §17)
+
+| # | Topic | Default until changed |
+|---|---|---|
+| OQ-1 | Delete product referenced by active orders | Block delete if referenced |
+| OQ-2 | Recent Orders N | 5 |
+| OQ-3 | Currency format | Consistent `$` with 2 decimals |
+| OQ-4 | Total Orders counts all statuses | Yes (all) |
+| OQ-5 | In-app reset to seed | No; document clearing storage |
+| OQ-6 | Prune movements/activities | No pruning in MVP |
+| OQ-7 | Pending → Completed direct? | Allowed |
+| OQ-8 | Cancel a Completed order? | Not allowed (Completed terminal) |
+| OQ-9 | Out-of-stock in Low-Stock KPI? | Separate lists/counts |
+| OQ-10 | Automated test framework | None required; manual matrix in AI_USAGE.md |
+
+---
+
+## 8. Documentation Map (where to look)
+
+| Question | File |
+|---|---|
+| Full requirements, FR/AC IDs, acceptance criteria | `PRD.md` |
+| Module layout, data flow, contracts | `architecture.md` |
+| Business rules, invariant checklist, pseudocode | `rules.md` |
+| Visual system, components, breakpoints, microcopy | `design.md` |
+| What to do next, order, exit gates, risks | `task.md` |
+| Session context, locked decisions, progress | `memory.md` (this file) |
+| Engineering constraints from assessment org | `AGENTS.md` |
+| Original assignment brief | `description.pdf` (gitignored) |
+
+---
+
+## 9. Session Handoff Checklist
+
+When resuming work:
+1. Read `memory.md` (this file) → check §6 progress.
+2. Open `task.md` → next incomplete task in current phase.
+3. Implement per `architecture.md` contracts; obey `rules.md` invariants.
+4. Verify against matching ACs in `PRD.md` §14.
+5. Run `npm run build`; commit with clear message.
+6. Update §6 of this file when a phase completes.
+
+When making a requirement change:
+1. Update `PRD.md` FR/AC first (single source of truth).
+2. Propagate to `rules.md` / `architecture.md` / `design.md` / `task.md` as needed.
+3. Note the decision in §7 of this file.
+
+---
+
+## 10. AI Collaboration Policy (from brief)
+
+- AI assistants **must** be used; understanding and testing of AI-generated code is **your** responsibility.
+- Document in `AI_USAGE.md`: ≥5 meaningful prompts · example AI code · your modifications · how you tested · one incorrect AI suggestion and how you handled it.
+- Be ready to explain every line in a technical interview.
+- When AI suggests something that violates §3 invariants above, **reject and correct it** — log it as the required "incorrect AI suggestion" example if it happened.
+
+---
+
+*Keep this file short and current. It is the on-ramp for every future session.*
