@@ -90,14 +90,14 @@ npm run dev          # watch mode (script names per package.json Phase 1 setup)
 |---|---|
 | Docs (PRD, architecture, rules, design, task, memory) | ✅ Complete (in `docs/`) |
 | P1 Scaffold & Tailwind | ✅ Complete — scripts, input.css, index.html shell, vercel.json, .gitignore, 8 module stubs; `npm run build` clean (output.css ~22KB) |
-| P2 storage.js | ⬜ Not started |
+| P2 storage.js | ✅ Complete — seed/load/save, corrupt-JSON recovery, app boot + minimal dashboard KPIs; 17/17 logic tests passed (AC-001/002, FR-003/004, DR-02) |
 | P3 products.js | ⬜ Not started |
 | P4 inventory.js | ⬜ Not started |
 | P5 orders.js | ⬜ Not started |
 | P6 activity + dashboard | ⬜ Not started |
 | P7 polish, AI_USAGE, README, screenshots, deploy | ⬜ Not started |
 
-**Next action:** Start `task.md` Phase 2 (T2.1–T2.6) — `storage.js` seed/load/save.
+**Next action:** Start `task.md` Phase 3 (T3.1–T3.10) — `products.js` CRUD + Product UI.
 
 ---
 
