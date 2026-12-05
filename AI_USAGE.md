@@ -5,7 +5,7 @@ Tool: **opencode CLI** (model: `opencode/mimo-v2.6-flash-free`).
 
 ---
 
-## 1. Meaningful prompts used (12)
+## 1. Meaningful prompts used (13)
 
 ### Documentation phase
 
@@ -24,6 +24,7 @@ Tool: **opencode CLI** (model: `opencode/mimo-v2.6-flash-free`).
 10. **Phase 7** — *"Next: Phase 7 - responsive/UX polish, Full edge-case regression, README ,no AI_USAGE no screenshots and no deploy"* → this phase: polish UI.
 11. **Vitest migration** — *"perform javascript unit testing using vitest and the format of the code pattern should be: `import {describe,test,it,expect} from "vitest"; describe(...)...//follow AAA→ Arrange, act, assert`"* 
 12. **Dark theme + sidebar** — *"you have to polish the design with dark theme and make sure the dashboard must have sidebar with dashboard related icon. which you can import from internet"* → full dark-theme restyle (slate palette across `index.html`/`ui.js`/`app.js`/`input.css`), left sidebar navigation with inlined Lucide icons (downloaded at build time, no runtime CDN), KPI icon chips on the dashboard.
+13. **Motion, toasts, mobile drawer** — *"make the website smooth transition and perfect toast , also add hamburger icon to open and close icon to close navbar links on mobile version"* → global micro-transitions + view/modal/toast animations (all `prefers-reduced-motion` guarded), rebuilt toast (type icon, close button, slide in/out, 4s progress bar with hover-pause), hamburger + X drawer nav on mobile with backdrop, `inert` focus management, and body scroll lock.
 
 
 ---

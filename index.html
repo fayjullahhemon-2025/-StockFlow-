@@ -12,31 +12,51 @@
         Skip to main content
     </a>
 
+    <!-- Mobile top bar: hamburger opens the sidebar drawer -->
+    <header class="sticky top-0 z-30 flex items-center gap-3 border-b border-slate-800 bg-slate-900 px-4 py-3 lg:hidden">
+        <button type="button" id="btn-menu" aria-label="Open menu" aria-expanded="false" aria-controls="app-sidebar" class="rounded-lg p-2 text-slate-300 transition hover:bg-slate-800 hover:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16" /><path d="M4 12h16" /><path d="M4 19h16" /></svg>
+        </button>
+        <span class="flex items-center gap-2">
+            <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-bold text-white" aria-hidden="true">S</span>
+            <span class="text-lg font-semibold tracking-tight text-white">StockFlow</span>
+        </span>
+    </header>
+
+    <!-- Drawer backdrop (mobile only) -->
+    <div id="sidebar-backdrop" class="fixed inset-0 z-40 hidden bg-black/60 lg:hidden" data-sidebar-backdrop></div>
+
     <div class="flex min-h-screen flex-col lg:flex-row">
-        <aside class="sticky top-0 z-40 border-b border-slate-800 bg-slate-900 lg:h-screen lg:w-64 lg:shrink-0 lg:border-b-0 lg:border-r">
-            <div class="flex items-center gap-2.5 px-4 py-3 lg:border-b lg:border-slate-800 lg:px-5 lg:py-5">
-                <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-bold text-white" aria-hidden="true">S</span>
-                <span class="text-lg font-semibold tracking-tight text-white">StockFlow</span>
+        <aside id="app-sidebar" inert
+            class="fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col border-r border-slate-800 bg-slate-900 transition-transform duration-200 ease-out lg:static lg:z-auto lg:h-screen lg:w-64 lg:shrink-0 lg:translate-x-0 lg:border-r lg:transition-none">
+            <div class="flex items-center justify-between gap-2 border-b border-slate-800 px-5 py-4 lg:py-5">
+                <span class="flex items-center gap-2.5">
+                    <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-bold text-white" aria-hidden="true">S</span>
+                    <span class="text-lg font-semibold tracking-tight text-white">StockFlow</span>
+                </span>
+                <button type="button" id="btn-sidebar-close" aria-label="Close menu" class="rounded-lg p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 lg:hidden">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+                </button>
             </div>
 
-            <nav id="app-nav" class="flex gap-1 overflow-x-auto px-2 py-2 lg:flex-col lg:overflow-visible lg:px-3 lg:py-4" aria-label="Primary">
-                <button type="button" data-view="dashboard" class="nav-link flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white" aria-current="page">
+            <nav id="app-nav" class="flex flex-col gap-1 px-3 py-4" aria-label="Primary">
+                <button type="button" data-view="dashboard" class="nav-link flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white" aria-current="page">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1" /><rect width="7" height="5" x="14" y="3" rx="1" /><rect width="7" height="9" x="14" y="12" rx="1" /><rect width="7" height="5" x="3" y="16" rx="1" /></svg>
                     Dashboard
                 </button>
-                <button type="button" data-view="products" class="nav-link flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white">
+                <button type="button" data-view="products" class="nav-link flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" /><path d="M12 22V12" /><polyline points="3.29 7 12 12 20.71 7" /><path d="m7.5 4.27 9 5.15" /></svg>
                     Products
                 </button>
-                <button type="button" data-view="inventory" class="nav-link flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white">
+                <button type="button" data-view="inventory" class="nav-link flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z" /><path d="m7 16.5-4.74-2.85" /><path d="m7 16.5 5-3" /><path d="M7 16.5v5.17" /><path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z" /><path d="m17 16.5-5-3" /><path d="m17 16.5 4.74-2.85" /><path d="M17 16.5v5.17" /><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z" /><path d="M12 8 7.26 5.15" /><path d="m12 8 4.74-2.85" /><path d="M12 13.5V8" /></svg>
                     Inventory
                 </button>
-                <button type="button" data-view="orders" class="nav-link flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white">
+                <button type="button" data-view="orders" class="nav-link flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1" /><circle cx="19" cy="21" r="1" /><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" /></svg>
                     Orders
                 </button>
-                <button type="button" data-view="activity" class="nav-link flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white">
+                <button type="button" data-view="activity" class="nav-link flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-800 hover:text-white">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></svg>
                     Activity Log
                 </button>
@@ -62,7 +82,7 @@
                             <h1 class="text-2xl font-semibold text-white">Products</h1>
                             <p class="mt-1 text-sm text-slate-400">Add, edit, delete, search, and categorize products.</p>
                         </div>
-                        <button type="button" id="btn-add-product" class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-slate-950">
+                        <button type="button" id="btn-add-product" class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-slate-950">
                             + Add Product
                         </button>
                     </div>
@@ -91,7 +111,7 @@
                             <h1 class="text-2xl font-semibold text-white">Orders</h1>
                             <p class="mt-1 text-sm text-slate-400">Create and manage customer orders.</p>
                         </div>
-                        <button type="button" id="btn-create-order" class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-slate-950">
+                        <button type="button" id="btn-create-order" class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-slate-950">
                             + Create Order
                         </button>
                     </div>
@@ -119,7 +139,7 @@
 
     <div id="modal-root" class="hidden"></div>
 
-    <div id="toast-root" class="pointer-events-none fixed right-4 top-4 z-50 flex w-full max-w-sm flex-col gap-2 sm:w-auto" aria-live="polite" aria-atomic="true"></div>
+    <div id="toast-root" class="pointer-events-none fixed right-4 top-4 z-[60] flex w-full max-w-sm flex-col gap-2 sm:w-auto" aria-live="polite" aria-atomic="true"></div>
 
     <script type="module" src="./js/app.js"></script>
 </body>

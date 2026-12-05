@@ -1,10 +1,10 @@
-﻿// ui.js â€” Pure DOM rendering functions, XSS escaping, toasts, confirm modals
+﻿// ui.js  Pure DOM rendering functions, XSS escaping, toasts, confirm modals
 // Phase 3: Products toolbar/table/form (T3.6, T3.9). All user strings via escapeHtml (XR-02).
 
 import { getStockStatus } from './inventory.js';
 import { ALLOWED_TRANSITIONS } from './orders.js';
 
-// Explicit lookup maps â€” never interpolate dynamic Tailwind class names (FR-077).
+// Explicit lookup maps  never interpolate dynamic Tailwind class names (FR-077).
 export const STATUS_BADGE = {
   'In Stock': 'bg-green-500/15 text-green-300',
   'Low Stock': 'bg-amber-500/15 text-amber-300',
@@ -36,28 +36,90 @@ export function formatMoney(amount) {
   });
 }
 
+// Toast style lookup maps — static strings only (FR-077, no class interpolation).
+const TOAST_TYPES = {
+  success: {
+    iconClass: 'text-green-400',
+    barClass: 'bg-green-500',
+    icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></svg>',
+  },
+  error: {
+    iconClass: 'text-red-400',
+    barClass: 'bg-red-500',
+    icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="m15 9-6 6" /><path d="m9 9 6 6" /></svg>',
+  },
+  info: {
+    iconClass: 'text-blue-400',
+    barClass: 'bg-blue-500',
+    icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg>',
+  },
+};
+const TOAST_MS = 4000;
+const TOAST_EXIT_MS = 250;
+
 export function showToast(message, type = 'success') {
   const root = document.getElementById('toast-root');
   if (!root) return;
 
-  const isSuccess = type === 'success';
-  const isInfo = type === 'info';
+  const style = TOAST_TYPES[type] || TOAST_TYPES.info;
   const el = document.createElement('div');
+  el.className =
+    'pointer-events-auto relative flex w-full items-start gap-3 overflow-hidden rounded-lg border border-slate-800 bg-slate-900/95 px-4 py-3 text-sm shadow-2xl anim-toast-in';
   el.setAttribute('role', 'status');
-  el.className = [
-    'pointer-events-auto rounded-md border px-4 py-3 text-sm shadow-lg',
-    isSuccess
-      ? 'border-green-500/30 bg-green-500/10 text-green-300'
-      : isInfo
-        ? 'border-blue-500/30 bg-blue-500/10 text-blue-300'
-        : 'border-red-500/30 bg-red-500/10 text-red-400',
-  ].join(' ');
-  el.textContent = String(message ?? '');
 
-  root.appendChild(el);
-  window.setTimeout(() => {
-    el.remove();
-  }, 4000);
+  const icon = document.createElement('span');
+  icon.className = `mt-0.5 shrink-0 ${style.iconClass}`;
+  icon.innerHTML = style.icon;
+
+  const text = document.createElement('p');
+  text.className = 'flex-1 text-slate-100';
+  text.textContent = String(message ?? ''); // textContent = XSS-safe by construction
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.setAttribute('aria-label', 'Dismiss notification');
+  closeBtn.className =
+    'shrink-0 rounded p-1 text-slate-400 transition hover:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500';
+  closeBtn.innerHTML =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>';
+
+  const bar = document.createElement('span');
+  bar.className = `toast-timer absolute bottom-0 left-0 h-0.5 w-full origin-left ${style.barClass}`;
+  bar.setAttribute('aria-hidden', 'true');
+
+  el.append(icon, text, closeBtn, bar);
+  root.prepend(el); // newest toast on top
+
+  let closing = false;
+  let remaining = TOAST_MS;
+  let startedAt = Date.now();
+  let timer = window.setTimeout(dismiss, remaining);
+
+  function dismiss() {
+    if (closing) return;
+    closing = true;
+    window.clearTimeout(timer);
+    el.classList.remove('anim-toast-in');
+    el.classList.add('anim-toast-out');
+    window.setTimeout(() => el.remove(), TOAST_EXIT_MS);
+  }
+
+  closeBtn.addEventListener('click', dismiss);
+
+  // Hover pauses both the visual timer bar and the auto-dismiss countdown.
+  el.addEventListener('mouseenter', () => {
+    if (closing) return;
+    window.clearTimeout(timer);
+    remaining -= Date.now() - startedAt;
+    bar.style.animationPlayState = 'paused';
+  });
+  el.addEventListener('mouseleave', () => {
+    if (closing) return;
+    bar.style.animationPlayState = 'running';
+    remaining = Math.max(remaining, 400);
+    startedAt = Date.now();
+    timer = window.setTimeout(dismiss, remaining);
+  });
 }
 
 export function confirmAction({ title, message, confirmLabel = 'Confirm' } = {}) {
@@ -110,9 +172,9 @@ export function confirmAction({ title, message, confirmLabel = 'Confirm' } = {})
 // ---------------------------------------------------------------------------
 
 /**
- * Dashboard: KPI cards + lists (T6.5 / FR-060â€¦064).
- * Metrics must always come from computeMetrics(state) â€” never cached (DR-01).
- * Low-Stock = 0 < stock â‰¤ threshold; Out of Stock counted separately (DR-04 / OQ-9).
+ * Dashboard: KPI cards + lists (T6.5 / FR-060064).
+ * Metrics must always come from computeMetrics(state)  never cached (DR-01).
+ * Low-Stock = 0 < stock  threshold; Out of Stock counted separately (DR-04 / OQ-9).
  */
 // KPI icons — Lucide (ISC) inlined as static SVG; no runtime CDN or framework.
 const SVG_OPEN = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-5 w-5">';
@@ -138,7 +200,7 @@ export function renderDashboard(container, metrics) {
   const kpiHtml = kpis
     .map(
       (kpi) => `
-      <div class="rounded-xl border border-slate-800 bg-slate-900 p-4 shadow-sm">
+      <div class="rounded-xl border border-slate-800 bg-slate-900 p-4 shadow-sm transition hover:border-slate-700 hover:shadow-md">
         <div class="flex items-start justify-between gap-2">
           <p class="text-sm font-medium text-slate-400">${escapeHtml(kpi.label)}</p>
           <span class="rounded-lg bg-indigo-500/10 p-2 text-indigo-400">${kpi.icon}</span>
@@ -151,7 +213,7 @@ export function renderDashboard(container, metrics) {
   const recentOrders = metrics.recentOrders || [];
   const recentHtml =
     recentOrders.length === 0
-      ? `<p class="text-sm text-slate-400">No orders yet â€” create your first order.</p>`
+      ? `<p class="text-sm text-slate-400">No orders yet  create your first order.</p>`
       : `<ul class="divide-y divide-slate-800">
           ${recentOrders
             .map((order) => {
@@ -239,12 +301,12 @@ function productToolbarHtml({ categories, filters, totalCount }) {
 
   const sortValue = filters.sort || 'name:asc';
   const sortOptions = [
-    ['name:asc', 'Name Aâ€“Z'],
-    ['name:desc', 'Name Zâ€“A'],
-    ['price:asc', 'Price: Low â†’ High'],
-    ['price:desc', 'Price: High â†’ Low'],
-    ['stock:asc', 'Stock: Low â†’ High'],
-    ['stock:desc', 'Stock: High â†’ Low'],
+    ['name:asc', 'Name A to Z'],
+    ['name:desc', 'Name Z to A'],
+    ['price:asc', 'Price: Low to High'],
+    ['price:desc', 'Price: High to Low'],
+    ['stock:asc', 'Stock: Low to High'],
+    ['stock:desc', 'Stock: High to Low'],
   ]
     .map(([value, label]) => {
       const selected = sortValue === value ? 'selected' : '';
@@ -260,7 +322,7 @@ function productToolbarHtml({ categories, filters, totalCount }) {
           <input
             id="product-search"
             type="search"
-            placeholder="Search by name or SKUâ€¦"
+            placeholder="Search by name or SKU"
             value="${escapeHtml(filters.query ?? '')}"
             class="mt-1 w-full rounded-md border border-slate-700 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
           >
@@ -300,7 +362,7 @@ function productTableHtml(products) {
     .map((p) => {
       const status = getStockStatus(p);
       return `
-        <tr class="hover:bg-slate-800">
+        <tr class="transition-colors hover:bg-slate-800">
           <td class="whitespace-nowrap px-4 py-3 text-sm font-medium text-slate-100">${escapeHtml(p.name)}</td>
           <td class="whitespace-nowrap px-4 py-3 text-sm font-mono text-slate-400">${escapeHtml(p.sku)}</td>
           <td class="whitespace-nowrap px-4 py-3 text-sm text-slate-400">${escapeHtml(p.category)}</td>
@@ -379,7 +441,7 @@ export function openProductForm({ product = null, categories = [], onSubmit } = 
         <div class="w-full max-w-lg rounded-lg bg-slate-900 p-6 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="product-form-title">
           <div class="flex items-center justify-between">
             <h2 id="product-form-title" class="text-lg font-semibold">${isEdit ? 'Edit Product' : 'Add Product'}</h2>
-            <button type="button" data-form-cancel aria-label="Close" class="rounded-md p-1 text-slate-500 hover:text-slate-400">âœ•</button>
+            <button type="button" data-form-cancel aria-label="Close" class="rounded-md p-1 text-slate-500 hover:text-slate-400">Close</button>
           </div>
           <form id="product-form" class="mt-4 space-y-4" novalidate>
             <div>
@@ -493,7 +555,7 @@ export function openProductForm({ product = null, categories = [], onSubmit } = 
 }
 
 // ---------------------------------------------------------------------------
-// Inventory (Phase 4 / T4.4â€“T4.6)
+// Inventory (Phase 4 / T4.4T4.6)
 // ---------------------------------------------------------------------------
 
 const INVENTORY_STATUS_FILTERS = ['All', 'In Stock', 'Low Stock', 'Out of Stock'];
@@ -533,7 +595,7 @@ function inventoryToolbarHtml({ filters, totalCount, filteredCount }) {
           <input
             id="inventory-search"
             type="search"
-            placeholder="Search by name or SKUâ€¦"
+            placeholder="Search by name or SKU"
             value="${escapeHtml(filters.query ?? '')}"
             class="mt-1 w-full rounded-md border border-slate-700 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
           >
@@ -567,7 +629,7 @@ function inventoryTableHtml(products) {
     .map((p) => {
       const status = getStockStatus(p);
       return `
-        <tr class="hover:bg-slate-800">
+        <tr class="transition-colors hover:bg-slate-800">
           <td class="whitespace-nowrap px-4 py-3 text-sm font-medium text-slate-100">${escapeHtml(p.name)}</td>
           <td class="whitespace-nowrap px-4 py-3 text-sm font-mono text-slate-400">${escapeHtml(p.sku)}</td>
           <td class="whitespace-nowrap px-4 py-3 text-sm font-semibold text-slate-100">${escapeHtml(String(p.stock))}</td>
@@ -618,13 +680,13 @@ export function renderMovementsHtml(movements) {
   const rows = movements
     .map(
       (m) => `
-      <tr class="hover:bg-slate-800">
+      <tr class="transition-colors hover:bg-slate-800">
         <td class="whitespace-nowrap px-4 py-3 text-sm font-medium text-slate-100">
           ${escapeHtml(m.productName ?? '')}
           <span class="ml-1 font-mono text-xs font-normal text-slate-400">${escapeHtml(m.sku ?? '')}</span>
         </td>
         <td class="whitespace-nowrap px-4 py-3 text-sm">${formatDelta(m.delta)}</td>
-        <td class="whitespace-nowrap px-4 py-3 text-sm text-slate-400">${escapeHtml(String(m.previousStock))} â†’ ${escapeHtml(String(m.newStock))}</td>
+        <td class="whitespace-nowrap px-4 py-3 text-sm text-slate-400"> New${escapeHtml(String(m.newStock))} - ${escapeHtml(String(m.previousStock))}</td>
         <td class="px-4 py-3 text-sm text-slate-400">${escapeHtml(m.reason ?? '')}</td>
         <td class="whitespace-nowrap px-4 py-3 text-sm text-slate-400">${escapeHtml(formatTimestamp(m.timestamp))}</td>
       </tr>`
@@ -693,12 +755,12 @@ export function openAdjustStockModal({ product, onSubmit } = {}) {
         <div class="w-full max-w-md rounded-lg bg-slate-900 p-6 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="adjust-title">
           <div class="flex items-center justify-between">
             <h2 id="adjust-title" class="text-lg font-semibold">Adjust Stock</h2>
-            <button type="button" data-form-cancel aria-label="Close" class="rounded-md p-1 text-slate-500 hover:text-slate-400">âœ•</button>
+            <button type="button" data-form-cancel aria-label="Close" class="rounded-md p-1 text-slate-500 hover:text-slate-400">Close</button>
           </div>
           <p class="mt-1 text-sm text-slate-400">
             <span class="font-medium text-slate-100">${escapeHtml(product.name)}</span>
-            Â· SKU ${escapeHtml(product.sku)}
-            Â· Current stock: <span class="font-medium text-slate-100">${escapeHtml(String(product.stock))}</span>
+             SKU ${escapeHtml(product.sku)}
+             Current stock: <span class="font-medium text-slate-100">${escapeHtml(String(product.stock))}</span>
           </p>
           <form id="adjust-form" class="mt-4 space-y-4" novalidate>
             <div class="grid grid-cols-2 gap-4">
@@ -706,7 +768,7 @@ export function openAdjustStockModal({ product, onSubmit } = {}) {
                 <label for="as-direction" class="block text-sm font-medium text-slate-300">Direction</label>
                 <select id="as-direction" class="mt-1 w-full rounded-md border border-slate-700 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500">
                   <option value="increase">Increase (+)</option>
-                  <option value="decrease">Decrease (âˆ’)</option>
+                  <option value="decrease">Decrease (-)</option>
                 </select>
               </div>
               <div>
@@ -717,10 +779,10 @@ export function openAdjustStockModal({ product, onSubmit } = {}) {
             </div>
             <div>
               <label for="as-reason" class="block text-sm font-medium text-slate-300">Reason <span class="text-red-500">*</span></label>
-              <input id="as-reason" type="text" required autocomplete="off" placeholder="e.g. Restock delivery, damaged unitsâ€¦"
+              <input id="as-reason" type="text" required autocomplete="off" placeholder="e.g. Restock delivery, damaged units"
                 class="mt-1 w-full rounded-md border border-slate-700 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500">
             </div>
-            <div id="as-preview" class="rounded-md bg-slate-800 px-3 py-2 text-sm text-slate-300" aria-live="polite">New stock: â€”</div>
+            <div id="as-preview" class="rounded-md bg-slate-800 px-3 py-2 text-sm text-slate-300" aria-live="polite">New stock:</div>
             <p id="as-error" class="hidden rounded-md bg-red-500/10 px-3 py-2 text-sm text-red-400" role="alert"></p>
             <div class="flex justify-end gap-3 pt-2">
               <button type="button" data-form-cancel class="rounded-md border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800">Cancel</button>
@@ -775,11 +837,11 @@ export function openAdjustStockModal({ product, onSubmit } = {}) {
       const reasonOk = reasonInput.value.trim().length > 0;
 
       if (newStock === null) {
-        preview.textContent = 'New stock: â€”';
+        preview.textContent = 'New stock: ';
         preview.className = 'rounded-md bg-slate-800 px-3 py-2 text-sm text-slate-300';
         submitBtn.disabled = true;
       } else if (newStock < 0) {
-        preview.textContent = `New stock: ${newStock} â€” would go below 0 (not allowed)`;
+        preview.textContent = `New stock: ${newStock}  would go below 0 (not allowed)`;
         preview.className = 'rounded-md bg-red-500/10 px-3 py-2 text-sm font-medium text-red-400';
         submitBtn.disabled = true;
       } else {
@@ -839,12 +901,12 @@ export function openThresholdModal({ product, onSubmit } = {}) {
         <div class="w-full max-w-sm rounded-lg bg-slate-900 p-6 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="threshold-title">
           <div class="flex items-center justify-between">
             <h2 id="threshold-title" class="text-lg font-semibold">Low-Stock Threshold</h2>
-            <button type="button" data-form-cancel aria-label="Close" class="rounded-md p-1 text-slate-500 hover:text-slate-400">âœ•</button>
+            <button type="button" data-form-cancel aria-label="Close" class="rounded-md p-1 text-slate-500 hover:text-slate-400">Close</button>
           </div>
           <p class="mt-1 text-sm text-slate-400">
             <span class="font-medium text-slate-100">${escapeHtml(product.name)}</span>
-            Â· SKU ${escapeHtml(product.sku)}
-            Â· Current stock: <span class="font-medium text-slate-100">${escapeHtml(String(product.stock))}</span>
+             SKU ${escapeHtml(product.sku)}
+             Current stock: <span class="font-medium text-slate-100">${escapeHtml(String(product.stock))}</span>
           </p>
           <form id="threshold-form" class="mt-4 space-y-4" novalidate>
             <div>
@@ -902,7 +964,7 @@ export function openThresholdModal({ product, onSubmit } = {}) {
     const updatePreview = () => {
       const value = Number(valueInput.value);
       if (!Number.isInteger(value) || value < 0) {
-        preview.textContent = 'Status: â€” (enter a whole number â‰¥ 0)';
+        preview.textContent = 'Status:  (enter a whole number  0)';
         preview.className = 'rounded-md bg-red-500/10 px-3 py-2 text-sm font-medium text-red-400';
         submitBtn.disabled = true;
         return;
@@ -958,7 +1020,7 @@ export function openStockHistoryModal({ product, movements = [] } = {}) {
             <li class="py-3">
               <div class="flex items-center justify-between gap-3 text-sm">
                 <span class="text-slate-300">${formatDelta(m.delta)}</span>
-                <span class="text-slate-400">${escapeHtml(String(m.previousStock))} â†’ ${escapeHtml(String(m.newStock))}</span>
+                <span class="text-slate-400">${escapeHtml(String(m.previousStock))} - ${escapeHtml(String(m.newStock))}</span>
               </div>
               <p class="mt-1 text-sm text-slate-400">${escapeHtml(m.reason ?? '')}</p>
               <p class="mt-0.5 text-xs text-slate-400">${escapeHtml(formatTimestamp(m.timestamp))}</p>
@@ -973,11 +1035,11 @@ export function openStockHistoryModal({ product, movements = [] } = {}) {
       <div class="w-full max-w-md rounded-lg bg-slate-900 p-6 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="history-title">
         <div class="flex items-center justify-between">
           <h2 id="history-title" class="text-lg font-semibold">Stock History</h2>
-          <button type="button" data-form-cancel aria-label="Close" class="rounded-md p-1 text-slate-500 hover:text-slate-400">âœ•</button>
+          <button type="button" data-form-cancel aria-label="Close" class="rounded-md p-1 text-slate-500 hover:text-slate-400">History</button>
         </div>
         <p class="mt-1 text-sm text-slate-400">
           <span class="font-medium text-slate-100">${escapeHtml(product.name)}</span>
-          Â· SKU ${escapeHtml(product.sku)}
+           SKU ${escapeHtml(product.sku)}
         </p>
         <div class="mt-4 max-h-[60vh] overflow-y-auto">${body}</div>
         <div class="mt-6 flex justify-end">
@@ -1008,7 +1070,7 @@ export function openStockHistoryModal({ product, movements = [] } = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// Orders (Phase 5 / T5.6â€“T5.8)
+// Orders (Phase 5 / T5.6T5.8)
 // ---------------------------------------------------------------------------
 
 const ORDER_STATUS_FILTERS = ['All', 'Pending', 'Processing', 'Completed', 'Cancelled'];
@@ -1033,7 +1095,7 @@ function ordersToolbarHtml({ filters, totalCount, filteredCount }) {
           <input
             id="order-search"
             type="search"
-            placeholder="Search by order ID or customerâ€¦"
+            placeholder="Search by order ID or customer"
             value="${escapeHtml(filters.query ?? '')}"
             class="mt-1 w-full rounded-md border border-slate-700 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
           >
@@ -1079,7 +1141,7 @@ function orderTableHtml(orders, totalCount = orders.length) {
         ? String(o.createdAt ?? '')
         : created.toLocaleDateString();
       return `
-        <tr class="hover:bg-slate-800">
+        <tr class="transition-colors hover:bg-slate-800">
           <td class="whitespace-nowrap px-4 py-3 text-sm font-mono font-medium text-slate-100">${escapeHtml(o.id)}</td>
           <td class="whitespace-nowrap px-4 py-3 text-sm text-slate-100">${escapeHtml(o.customerName)}</td>
           <td class="whitespace-nowrap px-4 py-3 text-sm text-slate-400">${o.items.length} item${o.items.length === 1 ? '' : 's'}</td>
@@ -1133,8 +1195,8 @@ export function renderOrdersTable(orders, totalCount = orders.length) {
 
 /**
  * Create Order modal: customer name + dynamic line items (product select + qty),
- * live total, duplicate/out-of-stock options disabled, submit gated until valid (FR-030â€¦033).
- * onSubmit(values) must return { ok, error? } â€” service errors keep the form open.
+ * live total, duplicate/out-of-stock options disabled, submit gated until valid (FR-030033).
+ * onSubmit(values) must return { ok, error? }  service errors keep the form open.
  * @returns {Promise<boolean>}
  */
 export function openOrderForm({ products = [], onSubmit } = {}) {
@@ -1151,7 +1213,7 @@ export function openOrderForm({ products = [], onSubmit } = {}) {
         <div class="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-lg bg-slate-900 p-6 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="order-form-title">
           <div class="flex items-center justify-between">
             <h2 id="order-form-title" class="text-lg font-semibold">Create Order</h2>
-            <button type="button" data-form-cancel aria-label="Close" class="rounded-md p-1 text-slate-500 hover:text-slate-400">âœ•</button>
+            <button type="button" data-form-cancel aria-label="Close" class="rounded-md p-1 text-slate-500 hover:text-slate-400">Close</button>
           </div>
           <form id="order-form" class="mt-4 space-y-4" novalidate>
             <div>
@@ -1222,13 +1284,13 @@ export function openOrderForm({ products = [], onSubmit } = {}) {
     const getRows = () => [...itemsContainer.querySelectorAll('[data-item-row]')];
 
     function productOptionsHtml(selectedId, selectedIds) {
-      const placeholder = `<option value="">Select a productâ€¦</option>`;
+      const placeholder = `<option value="">Select a product</option>`;
       const options = products
         .map((p) => {
           const outOfStock = Number(p.stock) === 0;
           const usedElsewhere = selectedIds.has(p.id) && p.id !== selectedId;
           const disabled = outOfStock || usedElsewhere;
-          const suffix = outOfStock ? ' â€” out of stock' : ` â€” ${p.stock} in stock`;
+          const suffix = outOfStock ? '  out of stock' : `  ${p.stock} in stock`;
           const selected = p.id === selectedId ? 'selected' : '';
           return `<option value="${escapeHtml(p.id)}" ${selected} ${disabled ? 'disabled' : ''}>${escapeHtml(`${p.name} (${p.sku})${suffix}`)}</option>`;
         })
@@ -1290,7 +1352,7 @@ export function openOrderForm({ products = [], onSubmit } = {}) {
           <input data-item-qty type="number" min="1" step="1" value="1" inputmode="numeric"
             class="mt-1 w-full rounded-md border border-slate-700 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500">
         </div>
-        <button type="button" data-item-remove aria-label="Remove line item" class="mb-1 rounded-md p-1.5 text-slate-500 hover:text-slate-400">âœ•</button>
+        <button type="button" data-item-remove aria-label="Remove line item" class="mb-1 rounded-md p-1.5 text-slate-500 hover:text-slate-400">Remove</button>
       `;
 
       row.querySelector('[data-item-product]')?.addEventListener('change', () => {
@@ -1349,7 +1411,7 @@ export function openOrderForm({ products = [], onSubmit } = {}) {
 /**
  * Order detail modal: line items, totals, status controls (legal transitions only),
  * cancel button for Pending/Processing (FR-034, OR-06, OR-10).
- * - onStatusChange(status) â†’ { ok, error? }; on ok the modal refreshes in place.
+ * - onStatusChange(status)  { ok, error? }; on ok the modal refreshes in place.
  * - onCancel is invoked after the modal closes (confirm flow lives in app.js).
  */
 export function openOrderDetail({ order, onStatusChange, onCancel } = {}) {
@@ -1385,7 +1447,7 @@ export function openOrderDetail({ order, onStatusChange, onCancel } = {}) {
           <button type="submit" class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-slate-950">Apply</button>
         </form>`
       : order.status === 'Completed'
-        ? `<p class="mt-4 rounded-md bg-slate-800 px-3 py-2 text-sm text-slate-400">Completed orders are final â€” status cannot be changed.</p>`
+        ? `<p class="mt-4 rounded-md bg-slate-800 px-3 py-2 text-sm text-slate-400">Completed orders are final  status cannot be changed.</p>`
         : `<p class="mt-4 rounded-md bg-slate-800 px-3 py-2 text-sm text-slate-400">Cancelled orders cannot be reactivated.${order.stockRestored ? ' Stock has been restored for this order.' : ''}</p>`;
 
   root.classList.remove('hidden');
@@ -1394,11 +1456,11 @@ export function openOrderDetail({ order, onStatusChange, onCancel } = {}) {
         <div class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg bg-slate-900 p-6 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="order-detail-title">
         <div class="flex items-center justify-between">
           <h2 id="order-detail-title" class="text-lg font-semibold">Order <span class="font-mono">${escapeHtml(order.id)}</span></h2>
-          <button type="button" data-detail-close aria-label="Close" class="rounded-md p-1 text-slate-500 hover:text-slate-400">âœ•</button>
+          <button type="button" data-detail-close aria-label="Close" class="rounded-md p-1 text-slate-500 hover:text-slate-400">Close</button>
         </div>
         <p class="mt-1 text-sm text-slate-400">
           <span class="font-medium text-slate-100">${escapeHtml(order.customerName)}</span>
-          Â· Created ${escapeHtml(formatTimestamp(order.createdAt))}
+           Created ${escapeHtml(formatTimestamp(order.createdAt))}
         </p>
         <div class="mt-3">${statusBadge(order.status)}</div>
 
@@ -1480,7 +1542,7 @@ export function openOrderDetail({ order, onStatusChange, onCancel } = {}) {
 // Activity Log (Phase 6 / T6.3)
 // ---------------------------------------------------------------------------
 
-/** Dot color by description prefix ï¿½ explicit map, never interpolated (FR-077). */
+/** Dot color by description prefix  explicit map, never interpolated (FR-077). */
 const ACTIVITY_DOT = {
   Product: 'bg-indigo-400',
   Stock: 'bg-amber-400',
@@ -1490,7 +1552,7 @@ const ACTIVITY_DOT = {
 /**
  * Activity list rows, newest first (FR-051 / AR-03).
  * @param {object[]} activities already sorted newest-first
- * @param {{filtered?: boolean}} opts ï¿½ distinguishes "no data" from "no matches"
+ * @param {{filtered?: boolean}} opts distinguishes "no data" from "no matches"
  */
 export function activityListHtml(activities, { filtered = false } = {}) {
   if (activities.length === 0) {
@@ -1550,7 +1612,7 @@ export function renderActivity(container, data) {
         <input
           id="activity-search"
           type="search"
-          placeholder="Filter by descriptionï¿½"
+          placeholder="Filter by description"
           value="${escapeHtml(data.filters?.query ?? '')}"
           class="mt-1 w-full rounded-md border border-slate-700 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
         >

@@ -76,6 +76,35 @@ const activityUI = {
 const navLinks = document.querySelectorAll('.nav-link');
 const panels = document.querySelectorAll('[data-view-panel]');
 
+// --- Mobile sidebar drawer (hamburger open / X close) ------------------------
+const sidebar = document.getElementById('app-sidebar');
+const sidebarBackdrop = document.getElementById('sidebar-backdrop');
+const btnMenu = document.getElementById('btn-menu');
+const btnSidebarClose = document.getElementById('btn-sidebar-close');
+const desktopQuery = window.matchMedia('(min-width: 1024px)');
+let sidebarOpen = false;
+
+function setSidebarOpen(open) {
+  if (!sidebar) return;
+  const isDesktop = desktopQuery.matches;
+  sidebarOpen = isDesktop || open;
+  const offCanvas = !isDesktop && !open; // hidden only on mobile when closed
+  sidebar.classList.toggle('-translate-x-full', offCanvas);
+  sidebar.inert = offCanvas; // keep closed drawer out of the tab order
+  sidebarBackdrop?.classList.toggle('hidden', isDesktop || !open);
+  btnMenu?.setAttribute('aria-expanded', String(!offCanvas));
+  document.body.classList.toggle('overflow-hidden', offCanvas);
+}
+
+btnMenu?.addEventListener('click', () => setSidebarOpen(true));
+btnSidebarClose?.addEventListener('click', () => setSidebarOpen(false));
+sidebarBackdrop?.addEventListener('click', () => setSidebarOpen(false));
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && sidebarOpen && !desktopQuery.matches) setSidebarOpen(false);
+});
+desktopQuery.addEventListener('change', () => setSidebarOpen(false));
+setSidebarOpen(false); // sync initial state (clears inert on desktop)
+
 function showView(viewName) {
   panels.forEach((panel) => {
     const isActive = panel.getAttribute('data-view-panel') === viewName;
@@ -596,6 +625,7 @@ function clearActivityFilter() {
 navLinks.forEach((link) => {
   link.addEventListener('click', () => {
     showView(link.getAttribute('data-view'));
+    if (!desktopQuery.matches) setSidebarOpen(false); // close drawer after navigating on mobile
   });
 });
 
