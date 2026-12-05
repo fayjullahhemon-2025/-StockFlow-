@@ -72,15 +72,17 @@ Module contracts: see `architecture.md` §3. File tree: `architecture.md` §2.
 ## 5. Build & Commands
 
 ```bash
-npm install          # installs tailwindcss + @tailwindcss/cli
+npm install          # installs tailwindcss + @tailwindcss/cli + vitest (dev)
 npm run build        # compiles src/input.css -> css/output.css (required before deploy)
 npm run dev          # watch mode (script names per package.json Phase 1 setup)
+npm test             # vitest run — 192 tests / 375 assertions in tests/*.test.mjs
 ```
 
 - `package.json` must keep `"type": "module"`.
 - Entry: `<script type="module" src="./js/app.js">`.
 - `css/output.css` is **gitignored** (built on Vercel).
-- Current scaffold status: Phase 1 complete — scripts, input.css, index.html shell, vercel.json, .gitignore all in place; `npm run build` clean.
+- `vitest` is a **devDependency added on developer request** (user prompt #11) for unit testing only — not a UI/state framework, not in the runtime bundle; Vercel only runs `npm run build`.
+- Test convention: `describe → it → AAA (Arrange/Act/Assert) → expect` in `tests/*.test.mjs` (`.mjs` = explicit ESM).
 
 ---
 
@@ -95,9 +97,9 @@ npm run dev          # watch mode (script names per package.json Phase 1 setup)
 | P4 inventory.js | ✅ Complete — adjustStock (IR-01/04/06), updateThreshold (IR-05), status matrix, movement helper (shared w/ orders + product-edit stock changes), Inventory UI (table, adjust/threshold/history modals, status chips, movements panel); 54/54 tests passed (AC-008…010, IR-01…06, FR-024) |
 | P5 orders.js | ✅ Complete — atomic createOrder (validate-all → deduct-all, aggregate dup-rows), status transitions w/ Completed lock, idempotent cancelOrder (alreadyCancelled flag), search/filter, Orders UI (toolbar, table, create modal w/ dynamic items, detail w/ status controls, confirm cancel); 100/100 tests passed (AC-011…017, OR-01…10); OQ-1 implemented (delete blocked while referenced by non-cancelled order) |
 | P6 activity + dashboard | ✅ Complete — Activity Log view (newest-first, search, empty states, type dots), dashboard finalized (5th Out-of-Stock KPI per OQ-9, recent-order dates, low-stock badges), logging audit (7 mutation types verified), localStorage confined to storage.js; 43/43 tests passed (AC-018…021, DR-01…05, AR-01…03) |
-| P7 polish, AI_USAGE, README, screenshots, deploy | ⬜ Not started |
+| P7 polish, AI_USAGE, README, screenshots, deploy | 🟡 Partial — done: responsive/UX pass (boot skeletons FR-075, scrollable tall modals, audits clean: no dynamic Tailwind / forbidden tech / alert / PII), **Vitest migration** (user prompt #11: 6 suites, AAA format, 192 tests/375 expects, `npm test` → `vitest run`, plain-Node scripts deleted), README.md, AI_USAGE.md (11 prompts, snippets, 8 modifications, testing, 2 incorrect-AI examples). Excluded by user: screenshots (T7.25) + deploy (T7.27) |
 
-**Next action:** Start `task.md` Phase 7 (T7.1–T7.29) — responsive/UX polish pass, full edge-case regression (T7.7–T7.18), README + AI_USAGE + screenshots, deploy.
+**Next action:** When requested — T7.25 screenshots (desktop/tablet/mobile + features) and T7.27 Vercel deploy + live link. Everything else for Phase 7 is committed.
 
 ---
 
@@ -114,7 +116,7 @@ npm run dev          # watch mode (script names per package.json Phase 1 setup)
 | OQ-7 | Pending → Completed direct? | Allowed |
 | OQ-8 | Cancel a Completed order? | Not allowed (Completed terminal) |
 | OQ-9 | Out-of-stock in Low-Stock KPI? | Separate lists/counts |
-| OQ-10 | Automated test framework | None required; manual matrix in AI_USAGE.md |
+| OQ-10 | Automated test framework | None required by brief; Vitest adopted later on developer request (dev-only, 192 tests) |
 
 ---
 
@@ -156,6 +158,7 @@ When making a requirement change:
 - Document in `AI_USAGE.md`: ≥5 meaningful prompts · example AI code · your modifications · how you tested · one incorrect AI suggestion and how you handled it.
 - Be ready to explain every line in a technical interview.
 - When AI suggests something that violates §3 invariants above, **reject and correct it** — log it as the required "incorrect AI suggestion" example if it happened.
+- **Lesson (P5/P7):** AI-written *tests* are untrusted until manually re-derived — two wrong arithmetic expectations (order total 43.25 vs actual 42.75; cancel-restore 13 vs correct 10) would have failed correct code. Always recompute expected values by hand.
 
 ---
 

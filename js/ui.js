@@ -1135,7 +1135,7 @@ export function openOrderForm({ products = [], onSubmit } = {}) {
     root.classList.remove('hidden');
     root.innerHTML = `
       <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" data-modal-backdrop>
-        <div class="w-full max-w-xl rounded-lg bg-white p-6 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="order-form-title">
+        <div class="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-lg bg-white p-6 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="order-form-title">
           <div class="flex items-center justify-between">
             <h2 id="order-form-title" class="text-lg font-semibold">Create Order</h2>
             <button type="button" data-form-cancel aria-label="Close" class="rounded-md p-1 text-gray-400 hover:text-gray-600">âœ•</button>
@@ -1377,8 +1377,8 @@ export function openOrderDetail({ order, onStatusChange, onCancel } = {}) {
 
   root.classList.remove('hidden');
   root.innerHTML = `
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" data-modal-backdrop>
-      <div class="w-full max-w-lg rounded-lg bg-white p-6 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="order-detail-title">
+      <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" data-modal-backdrop>
+        <div class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg bg-white p-6 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="order-detail-title">
         <div class="flex items-center justify-between">
           <h2 id="order-detail-title" class="text-lg font-semibold">Order <span class="font-mono">${escapeHtml(order.id)}</span></h2>
           <button type="button" data-detail-close aria-label="Close" class="rounded-md p-1 text-gray-400 hover:text-gray-600">âœ•</button>
@@ -1467,7 +1467,7 @@ export function openOrderDetail({ order, onStatusChange, onCancel } = {}) {
 // Activity Log (Phase 6 / T6.3)
 // ---------------------------------------------------------------------------
 
-/** Dot color by description prefix — explicit map, never interpolated (FR-077). */
+/** Dot color by description prefix ï¿½ explicit map, never interpolated (FR-077). */
 const ACTIVITY_DOT = {
   Product: 'bg-indigo-400',
   Stock: 'bg-amber-400',
@@ -1477,7 +1477,7 @@ const ACTIVITY_DOT = {
 /**
  * Activity list rows, newest first (FR-051 / AR-03).
  * @param {object[]} activities already sorted newest-first
- * @param {{filtered?: boolean}} opts — distinguishes "no data" from "no matches"
+ * @param {{filtered?: boolean}} opts ï¿½ distinguishes "no data" from "no matches"
  */
 export function activityListHtml(activities, { filtered = false } = {}) {
   if (activities.length === 0) {
@@ -1537,7 +1537,7 @@ export function renderActivity(container, data) {
         <input
           id="activity-search"
           type="search"
-          placeholder="Filter by description…"
+          placeholder="Filter by descriptionï¿½"
           value="${escapeHtml(data.filters?.query ?? '')}"
           class="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
         >

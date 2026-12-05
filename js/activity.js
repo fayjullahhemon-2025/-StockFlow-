@@ -14,7 +14,11 @@ export function logActivity(state, description) {
 }
 
 export function getRecentActivities(state, n = 50) {
-  const list = [...(state?.activities || [])];
-  list.sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)));
+  const source = state?.activities || [];
+  // Newest first; same-millisecond ties fall back to insertion order (later = newer).
+  const index = new Map(source.map((entry, i) => [entry, i]));
+  const list = [...source].sort(
+    (a, b) => String(b.timestamp).localeCompare(String(a.timestamp)) || index.get(b) - index.get(a)
+  );
   return list.slice(0, n);
 }

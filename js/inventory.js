@@ -134,5 +134,9 @@ export function getStockMovements(state, productId) {
   const filtered = productId
     ? movements.filter((m) => m.productId === productId)
     : movements;
-  return filtered.sort((a, b) => String(b.timestamp ?? '').localeCompare(String(a.timestamp ?? '')));
+  // Newest first; same-millisecond ties fall back to insertion order (later = newer).
+  const index = new Map(filtered.map((m, i) => [m, i]));
+  return filtered.sort(
+    (a, b) => String(b.timestamp ?? '').localeCompare(String(a.timestamp ?? '')) || index.get(b) - index.get(a)
+  );
 }

@@ -33,7 +33,12 @@
         <section id="view-dashboard" data-view-panel="dashboard" class="view-panel">
             <h1 class="text-2xl font-semibold">Dashboard</h1>
             <p class="mt-1 text-sm text-gray-500">Business overview computed from live application data.</p>
-            <div id="dashboard-content" class="mt-6"></div>
+            <div id="dashboard-content" class="mt-6">
+                <div class="animate-pulse space-y-4" role="status" aria-label="Loading dashboard">
+                    <div class="h-24 rounded-lg bg-gray-200"></div>
+                    <div class="h-40 rounded-lg bg-gray-200"></div>
+                </div>
+            </div>
         </section>
 
         <section id="view-products" data-view-panel="products" class="view-panel hidden">
@@ -46,13 +51,23 @@
                     + Add Product
                 </button>
             </div>
-            <div id="products-content" class="mt-6"></div>
+            <div id="products-content" class="mt-6">
+                <div class="animate-pulse space-y-4" role="status" aria-label="Loading products">
+                    <div class="h-10 rounded-lg bg-gray-200"></div>
+                    <div class="h-64 rounded-lg bg-gray-200"></div>
+                </div>
+            </div>
         </section>
 
         <section id="view-inventory" data-view-panel="inventory" class="view-panel hidden">
             <h1 class="text-2xl font-semibold">Inventory</h1>
             <p class="mt-1 text-sm text-gray-500">Adjust stock, configure thresholds, and review movement history.</p>
-            <div id="inventory-content" class="mt-6"></div>
+            <div id="inventory-content" class="mt-6">
+                <div class="animate-pulse space-y-4" role="status" aria-label="Loading inventory">
+                    <div class="h-10 rounded-lg bg-gray-200"></div>
+                    <div class="h-64 rounded-lg bg-gray-200"></div>
+                </div>
+            </div>
         </section>
 
         <section id="view-orders" data-view-panel="orders" class="view-panel hidden">
@@ -65,13 +80,23 @@
                     + Create Order
                 </button>
             </div>
-            <div id="orders-content" class="mt-6"></div>
+            <div id="orders-content" class="mt-6">
+                <div class="animate-pulse space-y-4" role="status" aria-label="Loading orders">
+                    <div class="h-10 rounded-lg bg-gray-200"></div>
+                    <div class="h-64 rounded-lg bg-gray-200"></div>
+                </div>
+            </div>
         </section>
 
         <section id="view-activity" data-view-panel="activity" class="view-panel hidden">
             <h1 class="text-2xl font-semibold">Activity Log</h1>
             <p class="mt-1 text-sm text-gray-500">Audit trail of all important actions.</p>
-            <div id="activity-content" class="mt-6"></div>
+            <div id="activity-content" class="mt-6">
+                <div class="animate-pulse space-y-4" role="status" aria-label="Loading activity log">
+                    <div class="h-10 rounded-lg bg-gray-200"></div>
+                    <div class="h-48 rounded-lg bg-gray-200"></div>
+                </div>
+            </div>
         </section>
     </main>
 
