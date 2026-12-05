@@ -15,6 +15,14 @@
   }
 
   body {
-    @apply bg-gray-50 text-gray-900;
+    @apply bg-slate-950 text-slate-100;
   }
+}
+
+/* Active sidebar item — unlayered so it beats utility text colors
+   (in output.css the slate family is defined after indigo, so
+   .text-slate-300 would otherwise override .text-indigo-400). */
+.nav-link[aria-current='page'] {
+  background-color: var(--color-slate-800);
+  color: var(--color-indigo-400);
 }

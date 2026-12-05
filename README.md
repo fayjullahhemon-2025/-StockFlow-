@@ -78,7 +78,7 @@ The full invariant checklist lives in [`docs/rules.md` §9](docs/rules.md).
 
 ```text
 StockFlow/
-├── index.html            # SPA shell: nav, view panels, modal/toast roots, boot skeletons
+├── index.html            # SPA shell: left sidebar (icon nav), view panels, modal/toast roots, boot skeletons
 ├── package.json          # "type": "module", Tailwind CLI + test scripts
 ├── vercel.json           # buildCommand: "npm run build", outputDirectory: "."
 ├── src/input.css         # @import "tailwindcss" + @source scanning (index.html, js/**)

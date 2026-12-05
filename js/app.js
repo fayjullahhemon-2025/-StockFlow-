@@ -1,5 +1,5 @@
-// app.js — Entry point: load state, bind DOM events, commit state, trigger render
-// Phase 6: Activity Log view + dashboard finalization (T6.3–T6.5). Phases 2–5 keep state/commit/boot + views.
+﻿// app.js â€” Entry point: load state, bind DOM events, commit state, trigger render
+// Phase 6: Activity Log view + dashboard finalization (T6.3â€“T6.5). Phases 2â€“5 keep state/commit/boot + views.
 
 import { loadState, saveState, STORAGE_KEY } from './storage.js';
 import { computeMetrics } from './dashboard.js';
@@ -83,8 +83,8 @@ function showView(viewName) {
   });
   navLinks.forEach((link) => {
     const isActive = link.getAttribute('data-view') === viewName;
-    link.classList.toggle('bg-indigo-50', isActive);
-    link.classList.toggle('text-indigo-700', isActive);
+    // Active styling comes from .nav-link[aria-current='page'] in input.css
+    // (avoids utility-order conflict between text-slate-300 and text-indigo-400).
     if (isActive) {
       link.setAttribute('aria-current', 'page');
     } else {
@@ -303,10 +303,10 @@ function syncStatusChips() {
     chip.classList.toggle('bg-indigo-600', active);
     chip.classList.toggle('text-white', active);
     chip.classList.toggle('border-transparent', active);
-    chip.classList.toggle('bg-white', !active);
-    chip.classList.toggle('text-gray-700', !active);
-    chip.classList.toggle('border-gray-300', !active);
-    chip.classList.toggle('hover:bg-gray-50', !active);
+    chip.classList.toggle('bg-slate-900', !active);
+    chip.classList.toggle('text-slate-300', !active);
+    chip.classList.toggle('border-slate-700', !active);
+    chip.classList.toggle('hover:bg-slate-800', !active);
   });
 }
 
@@ -398,7 +398,7 @@ function handleStockHistory(id) {
 function getFilteredOrders() {
   let list = searchOrders(state.orders, orderUI.query);
   list = filterOrdersByStatus(list, orderUI.status);
-  // Newest first for display (copy — stored order untouched).
+  // Newest first for display (copy â€” stored order untouched).
   return [...list].sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
 }
 
@@ -521,9 +521,9 @@ async function handleCancelOrder(id) {
 
   commit();
   if (result.alreadyCancelled) {
-    showToast(`Order ${id} is already cancelled — stock was not restored again.`, 'info');
+    showToast(`Order ${id} is already cancelled â€” stock was not restored again.`, 'info');
   } else {
-    showToast(`Order ${id} cancelled — stock restored.`);
+    showToast(`Order ${id} cancelled â€” stock restored.`);
   }
   renderOrdersView();
 }

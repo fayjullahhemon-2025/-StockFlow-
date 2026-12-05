@@ -91,7 +91,7 @@ describe('statusBadge — escaped labels', () => {
     // Act
     const html = statusBadge('Something Weird');
     // Assert
-    expect(html).toContain('bg-slate-100');
+    expect(html).toContain('bg-slate-500/20');
     expect(html).toContain('Something Weird');
   });
 });

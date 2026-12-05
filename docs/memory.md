@@ -97,7 +97,7 @@ npm test             # vitest run — 192 tests / 375 assertions in tests/*.test
 | P4 inventory.js | ✅ Complete — adjustStock (IR-01/04/06), updateThreshold (IR-05), status matrix, movement helper (shared w/ orders + product-edit stock changes), Inventory UI (table, adjust/threshold/history modals, status chips, movements panel); 54/54 tests passed (AC-008…010, IR-01…06, FR-024) |
 | P5 orders.js | ✅ Complete — atomic createOrder (validate-all → deduct-all, aggregate dup-rows), status transitions w/ Completed lock, idempotent cancelOrder (alreadyCancelled flag), search/filter, Orders UI (toolbar, table, create modal w/ dynamic items, detail w/ status controls, confirm cancel); 100/100 tests passed (AC-011…017, OR-01…10); OQ-1 implemented (delete blocked while referenced by non-cancelled order) |
 | P6 activity + dashboard | ✅ Complete — Activity Log view (newest-first, search, empty states, type dots), dashboard finalized (5th Out-of-Stock KPI per OQ-9, recent-order dates, low-stock badges), logging audit (7 mutation types verified), localStorage confined to storage.js; 43/43 tests passed (AC-018…021, DR-01…05, AR-01…03) |
-| P7 polish, AI_USAGE, README, screenshots, deploy | 🟡 Partial — done: responsive/UX pass (boot skeletons FR-075, scrollable tall modals, audits clean: no dynamic Tailwind / forbidden tech / alert / PII), **Vitest migration** (user prompt #11: 6 suites, AAA format, 192 tests/375 expects, `npm test` → `vitest run`, plain-Node scripts deleted), README.md, AI_USAGE.md (11 prompts, snippets, 8 modifications, testing, 2 incorrect-AI examples). Excluded by user: screenshots (T7.25) + deploy (T7.27) |
+| P7 polish, AI_USAGE, README, screenshots, deploy | 🟡 Partial — done: responsive/UX pass (boot skeletons FR-075, scrollable tall modals, audits clean: no dynamic Tailwind / forbidden tech / alert / PII), **Vitest migration** (user prompt #11: 6 suites, AAA format, 192 tests/375 expects, `npm test` → `vitest run`, plain-Node scripts deleted), **dark theme + sidebar** (user prompt #12: slate palette everywhere, left sidebar nav with inlined Lucide icons — downloaded at build time, no runtime CDN, KPI icon chips, active nav via unlayered `aria-current` rule to beat utility sort order), README.md, AI_USAGE.md (12 prompts, snippets, 10 modifications, testing, 2 incorrect-AI examples). Excluded by user: screenshots (T7.25) + deploy (T7.27) |
 
 **Next action:** When requested — T7.25 screenshots (desktop/tablet/mobile + features) and T7.27 Vercel deploy + live link. Everything else for Phase 7 is committed.
 
@@ -117,6 +117,7 @@ npm test             # vitest run — 192 tests / 375 assertions in tests/*.test
 | OQ-8 | Cancel a Completed order? | Not allowed (Completed terminal) |
 | OQ-9 | Out-of-stock in Low-Stock KPI? | Separate lists/counts |
 | OQ-10 | Automated test framework | None required by brief; Vitest adopted later on developer request (dev-only, 192 tests) |
+| OQ-11 | Visual theme | ✅ Dark theme + left sidebar with inlined Lucide icons (user prompt #12); icons fetched from unpkg at development time and embedded as static SVG — zero runtime network dependency |
 
 ---
 

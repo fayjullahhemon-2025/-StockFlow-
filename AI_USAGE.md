@@ -5,7 +5,7 @@ Tool: **opencode CLI** (model: `opencode/mimo-v2.6-flash-free`).
 
 ---
 
-## 1. Meaningful prompts used (10)
+## 1. Meaningful prompts used (12)
 
 ### Documentation phase
 
@@ -23,6 +23,7 @@ Tool: **opencode CLI** (model: `opencode/mimo-v2.6-flash-free`).
 9. **Phase 6** — *"next: phase 6"* → Activity Log view, dashboard KPI finalization, logging/metric audits.
 10. **Phase 7** — *"Next: Phase 7 - responsive/UX polish, Full edge-case regression, README ,no AI_USAGE no screenshots and no deploy"* → this phase: polish UI.
 11. **Vitest migration** — *"perform javascript unit testing using vitest and the format of the code pattern should be: `import {describe,test,it,expect} from "vitest"; describe(...)...//follow AAA→ Arrange, act, assert`"* 
+12. **Dark theme + sidebar** — *"you have to polish the design with dark theme and make sure the dashboard must have sidebar with dashboard related icon. which you can import from internet"* → full dark-theme restyle (slate palette across `index.html`/`ui.js`/`app.js`/`input.css`), left sidebar navigation with inlined Lucide icons (downloaded at build time, no runtime CDN), KPI icon chips on the dashboard.
 
 
 ---
@@ -84,6 +85,8 @@ triggered repeatedly (OR-04/05, T7.9).
 | 6 | `showToast` supported only `success`/`error` | Added `info` type (used for repeat-cancel no-op feedback) | Idempotent cancels must not look like failures |
 | 7 | Boot rendered straight into empty containers | Added static `animate-pulse` skeletons in `index.html` | FR-075/design §4.7 require a boot loading state (module scripts are deferred, so the skeleton genuinely paints first) |
 | 8 | Two tall modals could overflow small screens | `max-h-[90vh] overflow-y-auto` on Create Order / Order Detail dialogs | 375px viewport coverage (T7.1) |
+| 9 | Active nav text set by toggling `text-indigo-400`, which lost to `text-slate-300` (slate utilities are defined *after* indigo in `output.css`) | Moved active styling to an **unlayered** `.nav-link[aria-current='page']` rule in `input.css`; `app.js` now only toggles `aria-current` | Cascade-layer/sort-order conflict would have left the active item gray — caught by grepping class positions in `css/output.css` |
+| 10 | Dark badge fallback still asserted `bg-slate-100` in `tests/ui.test.mjs` | Updated expectation to the new `bg-slate-500/20` | Test must track the restyled `STATUS_BADGE` map |
 
 ---
 
