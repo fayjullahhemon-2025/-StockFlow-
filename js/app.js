@@ -159,7 +159,8 @@ function renderProductsView({ rebuildToolbar = false } = {}) {
 
   const hasToolbar = Boolean(document.getElementById('products-toolbar'));
 
-  if (rebuildToolbar || !hasToolbar) {
+  // Full render when the toolbar is missing OR the list is empty (hero replaces toolbar).
+  if (rebuildToolbar || !hasToolbar || data.totalCount === 0) {
     renderProducts(container, data);
     bindProductToolbar();
   } else {
@@ -296,7 +297,8 @@ function renderInventoryView({ rebuildToolbar = false } = {}) {
 
   const hasToolbar = Boolean(document.getElementById('inventory-toolbar'));
 
-  if (rebuildToolbar || !hasToolbar) {
+  // Full render when the toolbar is missing OR the list is empty (hero replaces toolbar).
+  if (rebuildToolbar || !hasToolbar || data.totalCount === 0) {
     renderInventory(container, data);
     bindInventoryToolbar();
   } else {
@@ -444,7 +446,8 @@ function renderOrdersView({ rebuildToolbar = false } = {}) {
 
   const hasToolbar = Boolean(document.getElementById('orders-toolbar'));
 
-  if (rebuildToolbar || !hasToolbar) {
+  // Full render when the toolbar is missing OR the list is empty (hero replaces toolbar).
+  if (rebuildToolbar || !hasToolbar || data.totalCount === 0) {
     renderOrders(container, data);
     bindOrdersToolbar();
   } else {
@@ -581,7 +584,8 @@ function renderActivityView({ rebuildToolbar = false } = {}) {
 
   const hasToolbar = Boolean(document.getElementById('activity-toolbar'));
 
-  if (rebuildToolbar || !hasToolbar) {
+  // Full render when the toolbar is missing OR the list is empty (hero replaces toolbar).
+  if (rebuildToolbar || !hasToolbar || data.totalCount === 0) {
     renderActivity(container, data);
     bindActivityToolbar();
   } else {
@@ -667,6 +671,12 @@ document.addEventListener('click', (e) => {
     clearOrderFilters();
   } else if (action === 'clear-activity-filter') {
     clearActivityFilter();
+  } else if (action === 'cta-add-product') {
+    showView('products');
+    handleAddProduct();
+  } else if (action === 'cta-create-order') {
+    showView('orders');
+    handleCreateOrder();
   }
 });
 

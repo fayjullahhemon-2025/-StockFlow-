@@ -3,3 +3,5 @@ description.pdf
 css/output.css
 .env
 .DS_Store
+
+.vercel

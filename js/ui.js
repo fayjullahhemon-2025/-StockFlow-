@@ -171,11 +171,6 @@ export function confirmAction({ title, message, confirmLabel = 'Confirm' } = {})
 // Dashboard
 // ---------------------------------------------------------------------------
 
-/**
- * Dashboard: KPI cards + lists (T6.5 / FR-060064).
- * Metrics must always come from computeMetrics(state)  never cached (DR-01).
- * Low-Stock = 0 < stock  threshold; Out of Stock counted separately (DR-04 / OQ-9).
- */
 // KPI icons — Lucide (ISC) inlined as static SVG; no runtime CDN or framework.
 const SVG_OPEN = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="h-5 w-5">';
 const KPI_ICONS = {
@@ -186,8 +181,53 @@ const KPI_ICONS = {
   outOfStock: `${SVG_OPEN}<path d="M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14" /><path d="m7.5 4.27 9 5.15" /><polyline points="3.29 7 12 12 20.71 7" /><line x1="12" x2="12" y1="22" y2="12" /><path d="m17 13 5 5m-5 0 5-5" /></svg>`,
 };
 
+// Empty-state hero (first-run onboarding) — static icon strings only (FR-077).
+const HERO_ICONS = {
+  dashboard: `${SVG_OPEN}<rect width="7" height="9" x="3" y="3" rx="1" /><rect width="7" height="5" x="14" y="3" rx="1" /><rect width="7" height="9" x="14" y="12" rx="1" /><rect width="7" height="5" x="3" y="16" rx="1" /></svg>`,
+  products: `${SVG_OPEN}<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" /><path d="M12 22V12" /><polyline points="3.29 7 12 12 20.71 7" /><path d="m7.5 4.27 9 5.15" /></svg>`,
+  orders: `${SVG_OPEN}<circle cx="8" cy="21" r="1" /><circle cx="19" cy="21" r="1" /><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" /></svg>`,
+  activity: `${SVG_OPEN}<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></svg>`,
+};
+
+/**
+ * Centered empty-state card with icon, message, and an optional CTA button.
+ * @param {{icon: string, title: string, message: string, actionLabel?: string, action?: string}} opts
+ */
+function heroEmptyHtml({ icon, title, message, actionLabel, action }) {
+  return `
+    <div class="rounded-xl border border-dashed border-slate-700 bg-slate-900 px-6 py-14 text-center">
+      <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-indigo-500/10 text-indigo-400">${HERO_ICONS[icon] || HERO_ICONS.dashboard}</span>
+      <h2 class="mt-4 text-lg font-semibold text-white">${escapeHtml(title)}</h2>
+      <p class="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-400">${escapeHtml(message)}</p>
+      ${
+        action
+          ? `<button type="button" data-action="${escapeHtml(action)}" class="mt-6 inline-flex items-center gap-2 rounded-md bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-slate-900">${escapeHtml(actionLabel)}</button>`
+          : ''
+      }
+    </div>`;
+}
+
+/**
+ * Dashboard: KPI cards + lists (T6.5 / FR-060064).
+ * Metrics must always come from computeMetrics(state) — never cached (DR-01).
+ * Low-Stock = 0 < stock <= threshold; Out of Stock counted separately (DR-04 / OQ-9).
+ * Fresh install (0 products, 0 orders) renders an onboarding hero instead.
+ */
 export function renderDashboard(container, metrics) {
   if (!container) return;
+
+  // First run: nothing at all yet — onboarding hero instead of zeroed KPIs.
+  if ((metrics.totalProducts ?? 0) === 0 && (metrics.totalOrders ?? 0) === 0) {
+    container.innerHTML = heroEmptyHtml({
+      icon: 'dashboard',
+      title: 'Welcome to StockFlow',
+      message:
+        'Add your first product to start tracking inventory. Orders, revenue, and activity will appear here as your store grows.',
+      actionLabel: 'Add your first product',
+      action: 'cta-add-product',
+    });
+    return;
+  }
 
   const kpis = [
     { label: 'Total Products', value: String(metrics.totalProducts ?? 0), icon: KPI_ICONS.products },
@@ -213,7 +253,12 @@ export function renderDashboard(container, metrics) {
   const recentOrders = metrics.recentOrders || [];
   const recentHtml =
     recentOrders.length === 0
-      ? `<p class="text-sm text-slate-400">No orders yet  create your first order.</p>`
+      ? `<div class="py-1">
+          <p class="text-sm text-slate-400">No orders yet.</p>
+          <button type="button" data-action="cta-create-order" class="mt-3 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-slate-900">
+            Create your first order
+          </button>
+        </div>`
       : `<ul class="divide-y divide-slate-800">
           ${recentOrders
             .map((order) => {
@@ -236,7 +281,7 @@ export function renderDashboard(container, metrics) {
   const topSelling = metrics.topSelling || [];
   const topHtml =
     topSelling.length === 0
-      ? `<p class="text-sm text-slate-400">No sales yet.</p>`
+      ? `<p class="text-sm text-slate-400">No sales yet - create orders to see your best sellers here.</p>`
       : `<ol class="space-y-2 text-sm">
           ${topSelling
             .map(
@@ -252,7 +297,7 @@ export function renderDashboard(container, metrics) {
   const lowStock = metrics.lowStock || [];
   const lowStockHtml =
     lowStock.length === 0
-      ? `<p class="text-sm text-slate-400">No low-stock products.</p>`
+      ? `<p class="text-sm text-slate-400">All products are above their low-stock thresholds.</p>`
       : `<ul class="space-y-2 text-sm">
           ${lowStock
             .map(
@@ -405,6 +450,17 @@ function productTableHtml(products) {
 /** Full Products view: toolbar + table. */
 export function renderProducts(container, data) {
   if (!container) return;
+  if ((data.totalCount ?? 0) === 0) {
+    container.innerHTML = heroEmptyHtml({
+      icon: 'products',
+      title: 'No products yet',
+      message:
+        'Add your first product to start tracking inventory, stock levels, and low-stock alerts.',
+      actionLabel: 'Add your first product',
+      action: 'cta-add-product',
+    });
+    return;
+  }
   container.innerHTML = `
     ${productToolbarHtml(data)}
     <div id="products-table">${productTableHtml(data.products)}</div>
@@ -686,7 +742,7 @@ export function renderMovementsHtml(movements) {
           <span class="ml-1 font-mono text-xs font-normal text-slate-400">${escapeHtml(m.sku ?? '')}</span>
         </td>
         <td class="whitespace-nowrap px-4 py-3 text-sm">${formatDelta(m.delta)}</td>
-        <td class="whitespace-nowrap px-4 py-3 text-sm text-slate-400"> New${escapeHtml(String(m.newStock))} - ${escapeHtml(String(m.previousStock))}</td>
+        <td class="whitespace-nowrap px-4 py-3 text-sm text-slate-400"> ${escapeHtml(String(m.newStock))} </td>
         <td class="px-4 py-3 text-sm text-slate-400">${escapeHtml(m.reason ?? '')}</td>
         <td class="whitespace-nowrap px-4 py-3 text-sm text-slate-400">${escapeHtml(formatTimestamp(m.timestamp))}</td>
       </tr>`
@@ -716,6 +772,17 @@ export function renderMovementsHtml(movements) {
 /** Full Inventory view: toolbar + product table + movements panel. */
 export function renderInventory(container, data) {
   if (!container) return;
+  if ((data.totalCount ?? 0) === 0) {
+    container.innerHTML = heroEmptyHtml({
+      icon: 'products',
+      title: 'No products to manage',
+      message:
+        'Products you add appear here with stock levels, thresholds, and adjustment controls.',
+      actionLabel: 'Add your first product',
+      action: 'cta-add-product',
+    });
+    return;
+  }
   container.innerHTML = `
     ${inventoryToolbarHtml(data)}
     <div id="inventory-table">${inventoryTableHtml(data.products)}</div>
@@ -1119,6 +1186,9 @@ function orderTableHtml(orders, totalCount = orders.length) {
         <div class="mt-4 rounded-lg border border-dashed border-slate-700 bg-slate-900 p-10 text-center">
           <p class="text-sm font-medium text-slate-100">No orders yet</p>
           <p class="mt-1 text-sm text-slate-400">Create your first order to start tracking sales and stock deductions.</p>
+          <button type="button" data-action="cta-create-order" class="mt-4 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-slate-900">
+            Create your first order
+          </button>
         </div>
       `;
     }
@@ -1182,6 +1252,17 @@ function orderTableHtml(orders, totalCount = orders.length) {
 /** Full Orders view: toolbar + table. */
 export function renderOrders(container, data) {
   if (!container) return;
+  if ((data.totalCount ?? 0) === 0) {
+    container.innerHTML = heroEmptyHtml({
+      icon: 'orders',
+      title: 'No orders yet',
+      message:
+        'Create your first order to start tracking sales, stock deductions, and customer demand.',
+      actionLabel: 'Create your first order',
+      action: 'cta-create-order',
+    });
+    return;
+  }
   container.innerHTML = `
     ${ordersToolbarHtml(data)}
     <div id="orders-table">${orderTableHtml(data.orders, data.totalCount)}</div>
@@ -1605,6 +1686,17 @@ export function activityListHtml(activities, { filtered = false } = {}) {
 /** Full Activity view: search toolbar + list (T6.3 / FR-051). */
 export function renderActivity(container, data) {
   if (!container) return;
+  if ((data.totalCount ?? 0) === 0) {
+    container.innerHTML = heroEmptyHtml({
+      icon: 'activity',
+      title: 'No activity yet',
+      message:
+        'Every product, stock, and order action you take will be logged here automatically.',
+      actionLabel: 'Add your first product',
+      action: 'cta-add-product',
+    });
+    return;
+  }
   container.innerHTML = `
     <div id="activity-toolbar" class="flex flex-col gap-3 rounded-lg border border-slate-800 bg-slate-900 p-4 shadow-sm sm:flex-row sm:items-end sm:justify-between">
       <div class="flex-1 sm:max-w-xs">

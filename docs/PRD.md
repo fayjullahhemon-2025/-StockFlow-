@@ -28,7 +28,7 @@ Give a small e-commerce operation one lightweight, dependency-free tool where st
 6. Document AI usage in `AI_USAGE.md` and submit via Git/GitHub with a live Vercel deployment.
 
 ### 1.5 Project Scope
-**In scope (MVP):** Dashboard, Product Management, Inventory Management, Order Management, Activity Log, responsive UI/UX, `localStorage` persistence, seed data, README, AI_USAGE.md, screenshots, Vercel static deployment.
+**In scope (MVP):** Dashboard, Product Management, Inventory Management, Order Management, Activity Log, responsive UI/UX, `localStorage` persistence, README, AI_USAGE.md, screenshots, Vercel static deployment.
 
 **Optional (bonus):** Smart low-stock alerts, CSV export for reports, CSV product import, dark mode.
 
@@ -122,7 +122,7 @@ StockFlow is a single-role, single-user internal tool. There is no authenticatio
 
 **Feature descriptions:**
 - **F1:** Configure `package.json` (`"type": "module"`, `dev`/`build` scripts for `@tailwindcss/cli`), `.gitignore`, `vercel.json`, `src/input.css`, base `index.html`; verify `css/output.css` compiles.
-- **F2:** Unified `stockflow_v1` schema (`products`, `orders`, `stockMovements`, `activities`); safe `loadState()`/`saveState()` with `try/catch`; realistic seed data on first launch.
+- **F2:** Unified `stockflow_v2` schema (`products`, `orders`, `stockMovements`, `activities`); safe `loadState()`/`saveState()` with `try/catch`; empty state on first launch (no seed - developer request, prompt #14).
 - **F3:** Add/Edit/Delete products; search by name/SKU; category filter; sort by price/stock; validation of unique `id`, case-insensitive unique `sku`, non-negative `price`, `stock`, `lowStockThreshold`.
 - **F4:** Manual stock ±, threshold updates, status classification (`In Stock` / `Low Stock` / `Out of Stock`), stock adjustment history; enforce `stock >= 0`.
 - **F5:** Multi-item order creation with atomic stock deduction; order detail view; search/filter; status transitions blocking `Completed → Pending`; idempotent cancellation via `stockRestored` flag.
@@ -139,10 +139,10 @@ StockFlow is a single-role, single-user internal tool. There is no authenticatio
 ### 6.1 State & Persistence
 | ID | Requirement |
 |---|---|
-| **FR-001** | The system SHALL store all application state under the single `localStorage` key `stockflow_v1` as a JSON object with collections `products`, `orders`, `stockMovements`, `activities`. |
-| **FR-002** | On first launch (no stored key), the system SHALL seed realistic initial data for all four collections. |
-| **FR-003** | `loadState()` and `saveState()` SHALL wrap all `localStorage` access in `try/catch` and fall back safely (seed on unreadable/missing data; surface a user-visible error toast on write failure without crashing). |
-| **FR-004** | Corrupt or partially invalid JSON in `stockflow_v1` SHALL NOT crash the app; the system SHALL recover by reseeding or by sanitizing valid collections. |
+| **FR-001** | The system SHALL store all application state under the single `localStorage` key `stockflow_v2` as a JSON object with collections `products`, `orders`, `stockMovements`, `activities`. |
+| **FR-002** | On first launch (no stored key), the system SHALL start with an **empty state** for all four collections (no seed data - developer request supersedes the original seed requirement); first-run empty states with CTA buttons guide the user. |
+| **FR-003** | `loadState()` and `saveState()` SHALL wrap all `localStorage` access in `try/catch` and fall back safely (empty state on unreadable/missing data; surface a user-visible error toast on write failure without crashing). |
+| **FR-004** | Corrupt or partially invalid JSON in `stockflow_v2` SHALL NOT crash the app; the system SHALL recover with an empty state (seed data removed by developer request). |
 
 ### 6.2 Product Management
 | ID | Requirement |
@@ -247,7 +247,7 @@ StockFlow is a single-role, single-user internal tool. There is no authenticatio
 | **Reliability** | NFR-10 | `localStorage` failures (quota, private mode) are caught and surfaced as toasts; app continues in memory. |
 | **Reliability** | NFR-11 | Business invariants (non-negative stock, idempotent cancel, status lock) hold under repeated/rapid user actions. |
 | **Scalability** | NFR-12 | Architecture separates pure business logic (`products.js`, `inventory.js`, `orders.js`, `dashboard.js`, `activity.js`) from DOM (`ui.js`, `app.js`) so modules can grow independently. |
-| **Scalability** | NFR-13 | State schema is versioned (`stockflow_v1`) to allow future migrations. |
+| **Scalability** | NFR-13 | State schema is versioned (`stockflow_v2`) to allow future migrations. |
 | **Maintainability** | NFR-14 | ES6+ modules only; one concern per file per the repository layout in `AGENTS.md`. |
 | **Maintainability** | NFR-15 | No framework dependencies; only `@tailwindcss/cli` and `tailwindcss` as build tooling. |
 | **Maintainability** | NFR-16 | Consistent terminology (Product, Stock Movement, Order, Activity) across UI, code, and docs. |
@@ -380,7 +380,7 @@ StockFlow is a single-role, single-user internal tool. There is no authenticatio
 | Stock adjustment | `delta` | positive integer for both + and − directions; resulting stock ≥ 0 |
 
 ### 10.6 Important System Conditions
-- Seed data is written only when `stockflow_v1` is absent (first launch).
+- An empty state is persisted only when `stockflow_v2` is absent (first launch); no seed data ships with the app.
 - All mutations follow: validate → mutate in memory → append logs → `saveState()` → re-render.
 - Service functions never touch the DOM; `ui.js` never contains business rules.
 
@@ -442,7 +442,7 @@ StockFlow is a single-role, single-user internal tool. There is no authenticatio
 - `Activity` is standalone (descriptions embed context).
 
 ### 11.3 Data Ownership
-- Single source of truth: `localStorage['stockflow_v1']`, loaded into in-memory `state` at startup.
+- Single source of truth: `localStorage['stockflow_v2']`, loaded into in-memory `state` at startup.
 - No other storage keys may hold business data (dashboard metrics must not be cached separately).
 
 ### 11.4 Data Lifecycle
@@ -451,7 +451,7 @@ StockFlow is a single-role, single-user internal tool. There is no authenticatio
 3. **Update:** in place (products, orders, thresholds).
 4. **Delete:** products deletable (with confirmation); orders are never hard-deleted — they transition to `Cancelled`.
 5. **Retention:** stock movements and activities accumulate (no pruning specified — **TBD** if archive/trim needed).
-6. **Reset:** only by clearing site data or manually removing `stockflow_v1` (no in-app reset specified — **TBD**).
+6. **Reset:** only by clearing site data or manually removing `stockflow_v2` (no in-app reset specified — **TBD**).
 
 ### 11.5 Schema Note
 Do not invent additional entities (users, suppliers, warehouses, payments) — they are not in the requirements. The four collections above are complete for MVP.
@@ -502,7 +502,7 @@ cancelOrder(id)           → { ok: true, data: order }   | { ok: false, error: 
 - Not applicable (no auth in MVP).
 
 ### 13.3 Network / Storage Failures
-- `localStorage` read failure on load → `try/catch` → reseed or start with empty state + informational toast.
+- `localStorage` read failure on load → `try/catch` → start with an empty state + informational toast.
 - `localStorage` write failure (quota exceeded, private browsing) → `try/catch` → error toast "Unable to save changes" → in-memory state remains authoritative for the session.
 - Static asset load failure (CSS/JS 404) → browser default error; deployment must include built `css/output.css` (built during Vercel build).
 
@@ -512,7 +512,7 @@ cancelOrder(id)           → { ok: true, data: order }   | { ok: false, error: 
 ### 13.5 Recovery Behavior
 | Failure | Recovery |
 |---|---|
-| Corrupt `stockflow_v1` JSON | Catch → reseed defaults → toast informing data was reset |
+| Corrupt `stockflow_v2` JSON | Catch → reset to empty defaults → toast informing data was reset |
 | Duplicate SKU race (stale UI) | Validation re-checked at save time against latest in-memory state |
 | Rapid double-click on Cancel | Idempotency guard (`status`/`stockRestored`) prevents double restore |
 | Rapid double-click on order create | Validate-then-deduct pattern; second submit sees already-deducted stock and fails cleanly if insufficient |
@@ -524,7 +524,7 @@ cancelOrder(id)           → { ok: true, data: order }   | { ok: false, error: 
 
 | ID | Feature | Given / When / Then |
 |---|---|---|
-| **AC-001** | Seed data | **Given** a browser with no `stockflow_v1` key, **When** the app loads, **Then** realistic seed products, orders, movements, and activities exist and the UI renders them. |
+| **AC-001** | Empty first launch | **Given** a browser with no `stockflow_v2` key, **When** the app loads, **Then** all collections are empty and each view shows a meaningful empty state with a CTA button (welcome hero + Add product / Create order). |
 | **AC-002** | Persistence | **Given** products exist, **When** the page is reloaded, **Then** the same products (and all other state) are restored from `localStorage`. |
 | **AC-003** | Create product | **Given** valid product fields, **When** the admin saves, **Then** the product appears in the table, a success toast shows, and an activity entry is logged. |
 | **AC-004** | Duplicate SKU | **Given** a product with SKU `ABC-1`, **When** another product is saved with sku `abc-1`, **Then** the save fails with a clear error and no product is added. |
@@ -553,7 +553,7 @@ cancelOrder(id)           → { ok: true, data: order }   | { ok: false, error: 
 | **AC-027** | Tailwind build | **When** `npm run build` runs, **Then** `css/output.css` is generated with no CLI errors and classes used in HTML/JS are present in the output. |
 | **AC-028** | No forbidden tech | **When** the codebase is reviewed, **Then** there are no React/Next/Vue/Svelte/Angular/jQuery dependencies and no `cdn.tailwindcss.com` usage. |
 | **AC-029** | AI documentation | **When** `AI_USAGE.md` is reviewed, **Then** it contains ≥ 5 meaningful prompts, example AI-generated code, manual modifications, testing steps, and one incorrect AI suggestion with its resolution. |
-| **AC-030** | No real PII | **When** seed data and code are reviewed, **Then** no real customer data or production credentials appear. |
+| **AC-030** | No real PII | **When** app data and code are reviewed, **Then** no real customer data or production credentials appear. |
 
 ---
 
@@ -590,7 +590,7 @@ cancelOrder(id)           → { ok: true, data: order }   | { ok: false, error: 
 
 ### 16.1 Explicit Assumptions
 1. **Single admin, no auth:** The "admin" in the brief is any user of the deployed app; no login is required (MVP has no backend).
-2. **Seed data:** "Realistic initial seed data" means fictional, non-PII sample products/orders created by the developer (categories like Electronics, Apparel, etc.).
+2. **Seed data:** removed by developer request - the app starts empty; any demo data is entered by the user (must stay fictional, non-PII).
 3. **Recent Orders count:** The exact N for "Recent Orders" is unspecified; assume a reasonable UI constant (e.g., 5 or 10) clearly labeled in code.
 4. **Revenue currency:** No currency is specified; display amounts as plain numbers with a neutral formatting (e.g., `$` or currency-agnostic) — pick one and apply consistently.
 5. **Order id format:** `ORD-1001` style sequential ids (as suggested in schema) are acceptable.
@@ -603,7 +603,7 @@ cancelOrder(id)           → { ok: true, data: order }   | { ok: false, error: 
 | Constraint | Detail |
 |---|---|
 | Tech stack (strict) | HTML5, CSS3 via Tailwind CSS CLI v4, Vanilla JavaScript ES6+ Modules |
-| Persistence | Browser `localStorage` only; key `stockflow_v1` |
+| Persistence | Browser `localStorage` only; key `stockflow_v2` |
 | Forbidden | React, Next.js, Vue, Svelte, Angular, jQuery, any UI/state framework; Tailwind Play CDN |
 | Build | `@tailwindcss/cli` compiling `src/input.css` → `css/output.css` |
 | Module loading | `"type": "module"` + `<script type="module" src="./js/app.js">` |
@@ -630,7 +630,7 @@ Items below were not fully specified in the source requirements. Defaults will b
 | OQ-2 | What is N for "Recent Orders" on the dashboard? | Low | Show the 5 most recent orders. |
 | OQ-3 | Which currency symbol/format for prices and revenue? | Low | Use a single consistent prefix (e.g., `$`) with 2-decimal formatting. |
 | OQ-4 | Should `Total Orders` count all statuses or exclude cancelled? | Low | Count all orders (revenue already excludes cancelled). |
-| OQ-5 | Is there an in-app "reset to seed data" action? | Low | Not in MVP; document clearing `localStorage` in README. |
+| OQ-5 | Is there an in-app "reset to empty state" action? | Low | Not in MVP; document clearing `localStorage` in README. |
 | OQ-6 | Should stock movements/activities be prunable or paginated? | Low | No pruning in MVP; show newest-first with optional "show more". |
 | OQ-7 | Can status move `Pending → Completed` directly, or must it pass through `Processing`? | Medium | Allow any forward transition except `Completed → Pending`; `Cancelled` only from non-Completed states (confirm). |
 | OQ-8 | May a `Completed` order be cancelled? | Medium | Default: no — only `Pending`/`Processing` may be cancelled; `Completed` is terminal except forbidden regression. |

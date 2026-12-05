@@ -24,9 +24,9 @@
 ## 2. Non-Negotiable Constraints (memory hooks)
 
 1. **Stack:** HTML5 + CSS3 via **Tailwind CSS CLI v4** (`src/input.css` → `css/output.css`) + **Vanilla JS ES6+ modules** only.
-2. **Persistence:** browser `localStorage` only, single key **`stockflow_v1`**. No backend, no DB.
+2. **Persistence:** browser `localStorage` only, single key **`stockflow_v2`** (legacy seeded `stockflow_v1` purged on load). No backend, no DB. **App starts empty - no seed data (prompt #14).**
 3. **Forbidden:** React, Next.js, Vue, Svelte, Angular, jQuery, any UI/state framework, **Tailwind Play CDN** (`cdn.tailwindcss.com`).
-4. **No real customer PII or credentials** anywhere (including seed data).
+4. **No real customer PII or credentials** anywhere (the app ships no seed data; any user-entered demo data must be fictional).
 5. **Deployment:** Vercel static — `buildCommand: "npm run build"`, `outputDirectory: "."`.
 6. **AI usage is mandatory** and must be documented in `AI_USAGE.md` (≥5 prompts, snippets, modifications, tests, one bad AI suggestion + fix).
 7. **Submission:** GitHub link + live link + README + AI_USAGE + screenshots.
@@ -75,7 +75,7 @@ Module contracts: see `architecture.md` §3. File tree: `architecture.md` §2.
 npm install          # installs tailwindcss + @tailwindcss/cli + vitest (dev)
 npm run build        # compiles src/input.css -> css/output.css (required before deploy)
 npm run dev          # watch mode (script names per package.json Phase 1 setup)
-npm test             # vitest run — 192 tests / 375 assertions in tests/*.test.mjs
+npm test             # vitest run — 192 tests / 388 assertions in tests/*.test.mjs
 ```
 
 - `package.json` must keep `"type": "module"`.
@@ -92,12 +92,12 @@ npm test             # vitest run — 192 tests / 375 assertions in tests/*.test
 |---|---|
 | Docs (PRD, architecture, rules, design, task, memory) | ✅ Complete (in `docs/`) |
 | P1 Scaffold & Tailwind | ✅ Complete — scripts, input.css, index.html shell, vercel.json, .gitignore, 8 module stubs; `npm run build` clean (output.css ~22KB) |
-| P2 storage.js | ✅ Complete — seed/load/save, corrupt-JSON recovery, app boot + minimal dashboard KPIs; 17/17 logic tests passed (AC-001/002, FR-003/004, DR-02) |
+| P2 storage.js | ✅ Complete — seed/load/save, corrupt-JSON recovery, app boot + minimal dashboard KPIs; 17/17 logic tests passed (AC-001/002, FR-003/004, DR-02); seed data later removed - prompt #14 |
 | P3 products.js | ✅ Complete — CRUD + validation, search/filter/sort on copies, Products UI (toolbar/table/modal/empty), confirm delete, activity C/U/D, XSS escape; 33/33 tests passed (AC-003…007, AC-022) |
 | P4 inventory.js | ✅ Complete — adjustStock (IR-01/04/06), updateThreshold (IR-05), status matrix, movement helper (shared w/ orders + product-edit stock changes), Inventory UI (table, adjust/threshold/history modals, status chips, movements panel); 54/54 tests passed (AC-008…010, IR-01…06, FR-024) |
 | P5 orders.js | ✅ Complete — atomic createOrder (validate-all → deduct-all, aggregate dup-rows), status transitions w/ Completed lock, idempotent cancelOrder (alreadyCancelled flag), search/filter, Orders UI (toolbar, table, create modal w/ dynamic items, detail w/ status controls, confirm cancel); 100/100 tests passed (AC-011…017, OR-01…10); OQ-1 implemented (delete blocked while referenced by non-cancelled order) |
 | P6 activity + dashboard | ✅ Complete — Activity Log view (newest-first, search, empty states, type dots), dashboard finalized (5th Out-of-Stock KPI per OQ-9, recent-order dates, low-stock badges), logging audit (7 mutation types verified), localStorage confined to storage.js; 43/43 tests passed (AC-018…021, DR-01…05, AR-01…03) |
-| P7 polish, AI_USAGE, README, screenshots, deploy | 🟡 Partial — done: responsive/UX pass (boot skeletons FR-075, scrollable tall modals, audits clean: no dynamic Tailwind / forbidden tech / alert / PII), **Vitest migration** (user prompt #11: 6 suites, AAA format, 192 tests/375 expects, `npm test` → `vitest run`, plain-Node scripts deleted), **dark theme + sidebar** (user prompt #12: slate palette everywhere, left sidebar nav with inlined Lucide icons — downloaded at build time, no runtime CDN, KPI icon chips, active nav via unlayered `aria-current` rule to beat utility sort order), **motion + toast + mobile drawer** (user prompt #13: reduced-motion-guarded transitions/animations for views/modals/toasts, toast rebuilt with icon/close/progress-bar/hover-pause, hamburger+X drawer with backdrop/inert/scroll-lock), README.md, AI_USAGE.md (13 prompts, snippets, 10 modifications, testing, 2 incorrect-AI examples). Excluded by user: screenshots (T7.25) + deploy (T7.27) |
+| P7 polish, AI_USAGE, README, screenshots, deploy | 🟡 Partial — done: responsive/UX pass (boot skeletons FR-075, scrollable tall modals, audits clean: no dynamic Tailwind / forbidden tech / alert / PII), **Vitest migration** (user prompt #11: 6 suites, AAA format, 192 tests/388 expects, `npm test` → `vitest run`, plain-Node scripts deleted), **dark theme + sidebar** (user prompt #12: slate palette everywhere, left sidebar nav with inlined Lucide icons — downloaded at build time, no runtime CDN, KPI icon chips, active nav via unlayered `aria-current` rule to beat utility sort order), **motion + toast + mobile drawer** (user prompt #13: reduced-motion-guarded transitions/animations for views/modals/toasts, toast rebuilt with icon/close/progress-bar/hover-pause, hamburger+X drawer with backdrop/inert/scroll-lock), **empty first-run states + seed removal** (user prompt #14: storage key -> `stockflow_v2` with legacy `stockflow_v1` purge on load, `seedState()` deleted, hero/CTA empty states across all five views incl. dashboard welcome hero, CTA delegation in app.js, storage/dashboard/products tests rewritten, README/architecture/PRD updated), README.md, AI_USAGE.md (14 prompts, snippets, 11 modifications, testing, 2 incorrect-AI examples). Excluded by user: screenshots (T7.25) + deploy (T7.27) |
 
 **Next action:** When requested — T7.25 screenshots (desktop/tablet/mobile + features) and T7.27 Vercel deploy + live link. Everything else for Phase 7 is committed.
 
@@ -111,7 +111,7 @@ npm test             # vitest run — 192 tests / 375 assertions in tests/*.test
 | OQ-2 | Recent Orders N | 5 |
 | OQ-3 | Currency format | Consistent `$` with 2 decimals |
 | OQ-4 | Total Orders counts all statuses | Yes (all) |
-| OQ-5 | In-app reset to seed | No; document clearing storage |
+| OQ-5 | In-app reset to empty state | No; document clearing storage (`stockflow_v2`) in README |
 | OQ-6 | Prune movements/activities | No pruning in MVP |
 | OQ-7 | Pending → Completed direct? | Allowed |
 | OQ-8 | Cancel a Completed order? | Not allowed (Completed terminal) |

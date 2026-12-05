@@ -3,7 +3,8 @@
 Internal **Inventory & Order Management System** for an e-commerce business. A single-page
 application built with **HTML5, Tailwind CSS v4 (CLI), and vanilla ES6 modules** — no frontend
 frameworks, no backend, no database. All state persists in the browser under a single
-`localStorage` key (`stockflow_v1`).
+`localStorage` key (`stockflow_v2`). The app **starts empty** — no seed data — and guides
+new users with first-run empty states and call-to-action buttons.
 
 ## Features
 
@@ -15,9 +16,10 @@ frameworks, no backend, no database. All state persists in the browser under a s
 | **Orders** | Multi-item order creation with atomic stock deduction, order detail view, search/filter, status transitions (`Pending → Processing → Completed`), idempotent cancellation with one-time stock restoration. |
 | **Activity Log** | Newest-first audit trail of every mutation (product create/update/delete, stock adjustment, order create/status change/cancellation) with searchable descriptions. |
 
-Cross-cutting: responsive layouts (375 / 768 / 1280px+), boot skeletons + empty states,
-toast notifications, confirmation modals before destructive actions, XSS escaping of all
-user-provided strings.
+Cross-cutting: responsive layouts (375 / 768 / 1280px+), boot skeletons, first-run empty
+states with CTAs (dashboard welcome hero, add-product / create-order prompts), smooth
+motion (reduced-motion aware), icon sidebar with mobile drawer, toasts with progress bar,
+confirmation modals before destructive actions, XSS escaping of all user-provided strings.
 
 ## Getting started
 
@@ -42,15 +44,15 @@ Then open the printed URL (e.g. `http://localhost:3000`).
 | --- | --- |
 | `npm run build` | One-shot Tailwind build (required after pulling changes; also runs on Vercel). |
 | `npm run dev` | Watch mode — recompiles CSS on change. |
-| `npm test` | Runs the Vitest suite — **192 tests / 375 assertions** (see *Testing*). |
+| `npm test` | Runs the Vitest suite — **192 tests / 388 assertions** (see *Testing*). |
 
-### Reset to seed data
+### Reset the app
 
-There is no in-app reset action (OQ-5). To restore the demo dataset, run in the browser
-console and reload:
+There is no in-app reset action (OQ-5). To wipe your data and return to the empty first-run
+state, run in the browser console and reload:
 
 ```js
-localStorage.removeItem('stockflow_v1');
+localStorage.removeItem('stockflow_v2');
 ```
 
 ## Business rules (strictly enforced)
@@ -85,7 +87,7 @@ StockFlow/
 ├── css/output.css        # generated — gitignored, built on deploy
 ├── js/
 │   ├── app.js            # entry: load state, bind events, commit(), render routing
-│   ├── storage.js        # ONLY module touching localStorage: load/save/seed/validation
+│   ├── storage.js        # ONLY module touching localStorage: load/save/validation, legacy-key purge
 │   ├── products.js       # product CRUD + validation + query helpers (pure, state-first)
 │   ├── inventory.js      # stock adjustments, thresholds, status, movement log
 │   ├── orders.js         # atomic order creation, transitions, idempotent cancel
@@ -103,7 +105,7 @@ StockFlow/
 `storage.saveState()` and re-renders. All user strings are passed through `escapeHtml()`
 before `innerHTML`.
 
-## Data model (`localStorage` key `stockflow_v1`)
+## Data model (`localStorage` key `stockflow_v2`)
 
 ```jsonc
 {
@@ -115,9 +117,9 @@ before `innerHTML`.
 }
 ```
 
-Corrupt or missing data is detected on load and replaced with the seed dataset
-(`storage.js` → `seedState()`); failed writes (quota/private mode) degrade to
-session-only state with a user-facing toast.
+Corrupt or missing data is detected on load and reset to an **empty state** (no seed); the
+legacy `stockflow_v1` seeded key is purged on every load. Failed writes (quota/private
+mode) degrade to session-only state with a user-facing toast.
 
 ## Testing
 
@@ -149,11 +151,11 @@ describe('adjustStock', () => {
 | `tests/orders.test.mjs` | 63 | Atomic creation (zero-mutation proofs), quantity validation, full transition matrix, idempotent cancel, OQ-1 guard, lifecycle |
 | `tests/inventory.test.mjs` | 42 | Non-negative stock invariant, delta/reason validation, status matrix, threshold rules, movement history & arithmetic |
 | `tests/products.test.mjs` | 41 | Validation, unique SKU (case-insensitive, self-excluding), CRUD, delete guard, search/filter/sort copy safety |
-| `tests/dashboard.test.mjs` | 23 | KPI math, cancelled-order exclusions, dynamic recompute, activity coverage, source audits, seed sanity |
+| `tests/dashboard.test.mjs` | 22 | KPI math, cancelled-order exclusions, dynamic recompute, activity coverage, source audits, empty first-launch state |
 | `tests/ui.test.mjs` | 15 | XSS escaping (`escapeHtml`, `statusBadge`), `formatMoney` |
-| `tests/storage.test.mjs` | 8 | Corrupt/wrong-shape/missing storage recovery, quota-failure degradation |
+| `tests/storage.test.mjs` | 9 | Corrupt/wrong-shape/missing storage recovery → empty state, legacy v1 purge, quota-failure degradation |
 
-**375 assertions total** — covering every item in the invariant checklist (`docs/rules.md` §9).
+**388 assertions total** — covering every item in the invariant checklist (`docs/rules.md` §9).
 Suites run in parallel workers; each exits non-zero on failure.
 
 ## Deployment (Vercel)

@@ -5,7 +5,7 @@ Tool: **opencode CLI** (model: `opencode/mimo-v2.6-flash-free`).
 
 ---
 
-## 1. Meaningful prompts used (13)
+## 1. Meaningful prompts used (14)
 
 ### Documentation phase
 
@@ -25,6 +25,7 @@ Tool: **opencode CLI** (model: `opencode/mimo-v2.6-flash-free`).
 11. **Vitest migration** — *"perform javascript unit testing using vitest and the format of the code pattern should be: `import {describe,test,it,expect} from "vitest"; describe(...)...//follow AAA→ Arrange, act, assert`"* 
 12. **Dark theme + sidebar** — *"you have to polish the design with dark theme and make sure the dashboard must have sidebar with dashboard related icon. which you can import from internet"* → full dark-theme restyle (slate palette across `index.html`/`ui.js`/`app.js`/`input.css`), left sidebar navigation with inlined Lucide icons (downloaded at build time, no runtime CDN), KPI icon chips on the dashboard.
 13. **Motion, toasts, mobile drawer** — *"make the website smooth transition and perfect toast , also add hamburger icon to open and close icon to close navbar links on mobile version"* → global micro-transitions + view/modal/toast animations (all `prefers-reduced-motion` guarded), rebuilt toast (type icon, close button, slide in/out, 4s progress bar with hover-pause), hamburger + X drawer nav on mobile with backdrop, `inert` focus management, and body scroll lock.
+14. **Empty start + empty states** — *"remove all seed/predata from localStorage so the app starts empty, and add meaningful empty states with CTA buttons across all views"* → bumped the storage key to `stockflow_v2` (legacy seeded `stockflow_v1` purged on every load), deleted `seedState()`/seed fixtures, rebuilt all five view empties as hero cards with wired CTAs (`cta-add-product`, `cta-create-order`), full-render guards when the last row is removed, and updated tests + README/architecture/PRD/memory.
 
 
 ---
@@ -88,38 +89,41 @@ triggered repeatedly (OR-04/05, T7.9).
 | 8 | Two tall modals could overflow small screens | `max-h-[90vh] overflow-y-auto` on Create Order / Order Detail dialogs | 375px viewport coverage (T7.1) |
 | 9 | Active nav text set by toggling `text-indigo-400`, which lost to `text-slate-300` (slate utilities are defined *after* indigo in `output.css`) | Moved active styling to an **unlayered** `.nav-link[aria-current='page']` rule in `input.css`; `app.js` now only toggles `aria-current` | Cascade-layer/sort-order conflict would have left the active item gray — caught by grepping class positions in `css/output.css` |
 | 10 | Dark badge fallback still asserted `bg-slate-100` in `tests/ui.test.mjs` | Updated expectation to the new `bg-slate-500/20` | Test must track the restyled `STATUS_BADGE` map |
+| 11 | Products/storage/dashboard tests still imported `seedState()` after seed removal | Rewrote PR-02 fixtures with `baseState()`, storage/dashboard suites with inline/empty fixtures; deleted `seedState()` entirely | No seed data may remain in code or tests (prompt #14) |
 
 ---
 
 ## 4. Testing steps performed
 
-**Automated** (`npm test` → `vitest run`; **192 tests / 375 assertions**, exits non-zero on failure):
+**Automated** (`npm test` → `vitest run`; **192 tests / 388 assertions**, exits non-zero on failure):
 
 | Suite | Tests | Focus |
 | --- | --- | --- |
 | `tests/orders.test.mjs` | 63 | OR-01…10: atomic creation with byte-for-byte zero-mutation proofs, aggregate duplicate-row bypass, full transition matrix, idempotent cancel, OQ-1 delete guard |
 | `tests/inventory.test.mjs` | 42 | IR-01…06: negative-stock rejection, delta/reason validation, status matrix, threshold rules, movement history & chain arithmetic |
 | `tests/products.test.mjs` | 41 | PR-01…06: validation, case-insensitive unique SKU + self-exclusion, CRUD, query/filter/sort copy safety |
-| `tests/dashboard.test.mjs` | 23 | AC-018…021, DR-01…05: revenue/top-selling exclusions, dynamic KPI recompute, 7-type activity coverage, `localStorage` source audits, seed sanity |
+| `tests/dashboard.test.mjs` | 22 | AC-018…021, DR-01…05: revenue/top-selling exclusions, dynamic KPI recompute, 7-type activity coverage, `localStorage` source audits, empty first-launch state |
 | `tests/ui.test.mjs` | 15 | XR-02 XSS payloads through `escapeHtml`/`statusBadge`, `formatMoney` |
-| `tests/storage.test.mjs` | 8 | FR-004/005: corrupt/wrong-shape/missing storage recovery, quota-failure degradation |
+| `tests/storage.test.mjs` | 9 | FR-004/005: corrupt/wrong-shape/missing storage recovery → empty state, legacy v1 purge, quota-failure degradation |
 
 Tests use the required **Arrange → Act → Assert** pattern inside `describe`/`it` blocks
 (`import { describe, it, expect } from 'vitest'`). The suite started as plain-Node scripts
 (260 `check()` assertions) and was **migrated to Vitest** on developer request — every
-assertion ported, then extended to 375.
+assertion ported, then extended to 375 (now 388 after the empty-state rework).
 
 **Per-change verification:** `node --check` on edited files, `npm run build` (clean compile),
 and a grep of `css/output.css` confirming every newly used utility class was generated
 (dynamic interpolation audit: no `` `bg-${…}` `` anywhere in `js/` or `index.html`).
 
 **Source audits:** forbidden-tech grep (React/Vue/jQuery/`cdn.tailwindcss.com` → none),
-`alert(`/`console.log` grep (none), PII/credential grep (seed data is fictional only).
+`alert(`/`console.log` grep (none), PII/credential grep (app ships no seed data; user-entered demo data must be fictional).
 
 **Manual edge-case matrix:** stock `−1 → 0` boundary, mixed sufficient/insufficient order,
 double cancellation, `Completed → Pending`, `ABC` vs `abc` SKU, edit-keeps-own-SKU, `<script>`
 in names rendering as text, corrupt-storage reload, search→clear restoring order — all
 exercised through the UI at 375 / 768 / 1280px widths (also automated where service-level).
+Fresh-profile first run verified separately: every view shows a meaningful empty state and
+each CTA button (Add product / Create order) opens the right dialog.
 
 ---
 

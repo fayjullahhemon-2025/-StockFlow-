@@ -9,7 +9,7 @@ import {
   sortProducts,
   getProductCategories,
 } from '../js/products.js';
-import { emptyState, seedState } from '../js/storage.js';
+import { emptyState } from '../js/storage.js';
 
 // helper: two products — p1 Electronics, p2 Apparel
 function baseState() {
@@ -432,26 +432,26 @@ describe('getProductCategories', () => {
   });
 });
 
-describe('PR-02 checklist — case-insensitive SKU + self-exclusion on seed data', () => {
-  it('should reject a case-variant of an existing seed SKU', () => {
+describe('PR-02 checklist — case-insensitive SKU + self-exclusion', () => {
+  it('should reject a case-variant of an existing SKU', () => {
     // Arrange
-    const seed = seedState();
-    const sku0 = seed.products[0].sku;
+    const state = baseState();
+    const sku0 = state.products[0].sku;
     const variant = sku0.toLowerCase() === sku0 ? sku0.toUpperCase() : sku0.toLowerCase();
     // Act
-    const result = validateProductInput({ name: 'a', sku: variant, category: 'c', price: 1, stock: 1, lowStockThreshold: 0 }, seed, null);
+    const result = validateProductInput({ name: 'a', sku: variant, category: 'c', price: 1, stock: 1, lowStockThreshold: 0 }, state, null);
     // Assert
     expect(result.ok).toBe(false);
   });
 
   it('should accept the same case-variant when excluding the owning product', () => {
     // Arrange
-    const seed = seedState();
-    const sku0 = seed.products[0].sku;
-    const id0 = seed.products[0].id;
+    const state = baseState();
+    const sku0 = state.products[0].sku;
+    const id0 = state.products[0].id;
     const variant = sku0.toLowerCase() === sku0 ? sku0.toUpperCase() : sku0.toLowerCase();
     // Act
-    const result = validateProductInput({ name: 'a', sku: variant, category: 'c', price: 1, stock: 1, lowStockThreshold: 0 }, seed, id0);
+    const result = validateProductInput({ name: 'a', sku: variant, category: 'c', price: 1, stock: 1, lowStockThreshold: 0 }, state, id0);
     // Assert
     expect(result.ok).toBe(true);
   });

@@ -4,7 +4,7 @@ import { logActivity, getRecentActivities } from '../js/activity.js';
 import * as products from '../js/products.js';
 import * as inv from '../js/inventory.js';
 import * as orders from '../js/orders.js';
-import { seedState } from '../js/storage.js';
+import { emptyState } from '../js/storage.js';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
@@ -170,7 +170,7 @@ describe('computeMetrics — DR-05 recent orders', () => {
 describe('T7.18 — dashboard recomputes after every mutation type (DR-01)', () => {
   it('should track KPIs through create → restock → order → status → cancel → threshold', () => {
     // Arrange
-    const s = seedState();
+    const s = freshState();
     let m = computeMetrics(s);
     const p0 = m.totalProducts;
     const o0 = m.totalOrders;
@@ -381,41 +381,39 @@ describe('DR-01 / FR-061 — source audits (no caching, localStorage confined)',
   });
 });
 
-describe('seed data sanity (AC-001 / AC-018 on first launch)', () => {
-  it('should seed 10 products and 5 orders', () => {
+describe('empty first-launch state (seed data removed - developer request)', () => {
+  it('should zero every KPI on an empty state', () => {
     // Arrange
-    const seed = seedState();
+    const s = emptyState();
     // Act
-    const m = computeMetrics(seed);
+    const m = computeMetrics(s);
     // Assert
-    expect(m.totalProducts).toBe(10);
-    expect(m.totalOrders).toBe(5);
+    expect(m.totalProducts).toBe(0);
+    expect(m.totalOrders).toBe(0);
+    expect(m.totalRevenue).toBe(0);
+    expect(m.lowStockCount).toBe(0);
+    expect(m.outOfStockCount).toBe(0);
   });
 
-  it('should compute seed revenue excluding the cancelled order', () => {
+  it('should return empty dashboard lists on an empty state', () => {
     // Arrange
-    const seed = seedState();
+    const s = emptyState();
     // Act
-    const m = computeMetrics(seed);
-    const expected = seed.orders.filter((o) => o.status !== 'Cancelled').reduce((sum, o) => sum + o.totalAmount, 0);
+    const m = computeMetrics(s);
     // Assert
-    expect(m.totalRevenue).toBe(expected);
+    expect(m.recentOrders).toHaveLength(0);
+    expect(m.topSelling).toHaveLength(0);
+    expect(m.lowStock).toHaveLength(0);
+    expect(m.outOfStock).toHaveLength(0);
   });
 
-  it('should include both low-stock and out-of-stock products in the seed', () => {
+  it('should keep stock-movement arithmetic valid after a real adjustment (IR-06)', () => {
     // Arrange
-    const seed = seedState();
+    const s = freshState();
     // Act
-    const m = computeMetrics(seed);
+    inv.adjustStock(s, 'p3', -5, 'test adjustment');
     // Assert
-    expect(m.lowStockCount).toBeGreaterThan(0);
-    expect(m.outOfStockCount).toBeGreaterThan(0);
-  });
-
-  it('should keep seed stock movements arithmetically valid (IR-06)', () => {
-    // Arrange
-    const seed = seedState();
-    // Act / Assert
-    expect(seed.stockMovements.every((x) => x.previousStock + x.delta === x.newStock)).toBe(true);
+    expect(s.stockMovements.length).toBeGreaterThan(0);
+    expect(s.stockMovements.every((x) => x.previousStock + x.delta === x.newStock)).toBe(true);
   });
 });
